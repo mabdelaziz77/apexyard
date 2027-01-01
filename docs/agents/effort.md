@@ -51,6 +51,10 @@ An agent uses the effort of its tier unless the map gives an agent effort.
 | QA Engineer | build | medium | Runs exact-commit checks before merge. |
 | Dependency Auditor | build | unset | Retains inherited effort for utility checks. |
 | Bulk Reader (Sami) | build | unset | Summarizes supplied files for focused questions. |
+| Head of Marketing (Rashid) | build | unset | Fork-local marketing strategy agent (AgDR-0053). |
+| Growth Marketer (Layla) | build | unset | Fork-local acquisition and conversion agent (AgDR-0053). |
+| Content Marketer (Samir) | build | unset | Fork-local content and SEO agent (AgDR-0053). |
+| Lifecycle Marketer (Dalia) | build | unset | Fork-local onboarding and retention agent (AgDR-0053). |
 
 No shipped agent uses the `light` tier after AgDR-0301. The tier stays in the map for adopter routing and future agents.
 
@@ -62,9 +66,9 @@ The map sets effort only for a skill that already declares effort.
 | --- | --- | --- |
 | planning | high | `split-portfolio` |
 | review | high | `accessibility-audit`, `compliance-check`, `launch-check`, `threat-model` |
-| build | medium | `debug`, `fan-out`, `journey`, `onboard`, `setup` |
-| scan | medium | `analytics-audit`, `docs-audit`, `geo-audit`, `monitoring-audit`, `performance-audit`, `seo-audit` |
-| status | low | `approve-architecture`, `approve-design`, `approve-merge`, `start-ticket`, `tutorial` |
+| build | medium | `debug`, `fan-out`, `journey`, `onboard`, `setup`, `gtm-plan` |
+| scan | medium | `analytics-audit`, `docs-audit`, `geo-audit`, `monitoring-audit`, `performance-audit`, `seo-audit`, `listing-audit` |
+| status | low | `approve-architecture`, `approve-design`, `approve-merge`, `start-ticket`, `tutorial`, `campaign-brief` |
 
 ## Change a model or an effort
 

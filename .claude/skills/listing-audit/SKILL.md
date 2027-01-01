@@ -1,14 +1,14 @@
 ---
 name: listing-audit
-description: Audit + optimize an app-directory / marketplace listing (e.g. Joomla Extensions Directory) — title, description, keywords, screenshots, ratings, conversion. Owned by the Content & SEO Marketer.
+description: Audit + optimize an app-directory / marketplace listing (e.g. Joomla Extensions Directory): title, description, keywords, screenshots, ratings, conversion. Owned by the Content & SEO Marketer.
 disable-model-invocation: false
 argument-hint: "[project-name | listing-url]"
 effort: medium
 ---
 
-# /listing-audit — App-Directory / Marketplace Listing Optimization
+# /listing-audit: App-Directory / Marketplace Listing Optimization
 
-Audit a product's listing on an app directory or marketplace (Joomla Extensions Directory, plugin repos, app stores) and produce a prioritised set of fixes to improve discovery and conversion. The directory is often the highest-intent acquisition channel for an extension/plugin — this is where browsers become installs.
+Audit a product's listing on an app directory or marketplace (Joomla Extensions Directory, plugin repos, app stores) and produce a prioritised set of fixes to improve discovery and conversion. The directory is often the highest-intent acquisition channel for an extension/plugin: this is where browsers become installs.
 
 ## Activated role
 
@@ -77,14 +77,14 @@ Print the output path. Surface technical SEO of the public product page to `/seo
 
 1. **Claims must match the product.** Verify every listing claim against the repo / PRD.
 2. **Benefit before feature** in every rewrite.
-3. **Ship paste-ready copy**, not just critique — the rewritten title + tagline + description.
-4. **Prioritise** — mark quick wins vs structural rewrites so the operator can act today.
+3. **Ship paste-ready copy**, not just critique: the rewritten title + tagline + description.
+4. **Prioritise**: mark quick wins vs structural rewrites so the operator can act today.
 
 ## Related
 
-- `/seo-audit`, `/geo-audit` — discoverability of the public product page
-- `/gtm-plan`, `/campaign-brief` — where the listing sits in the funnel
+- `/seo-audit`, `/geo-audit`: discoverability of the public product page
+- `/gtm-plan`, `/campaign-brief`: where the listing sits in the funnel
 
 ---
 
-*Part of [ApexYard](https://github.com/me2resh/apexyard) — multi-project SDLC framework for Claude Code · MIT.*
+*Part of [ApexYard](https://github.com/me2resh/apexyard): multi-project SDLC framework for Claude Code · MIT.*

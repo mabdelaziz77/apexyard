@@ -22,7 +22,11 @@
     "ui-designer":         { "tier": "build" },
     "product-manager":     { "tier": "build" },
     "qa-engineer":         { "tier": "build" },
-    "dependency-auditor":  { "tier": "build", "effort": "inherit" }
+    "dependency-auditor":  { "tier": "build", "effort": "inherit" },
+    "head-of-marketing":   { "tier": "build", "effort": "inherit" },
+    "growth-marketer":     { "tier": "build", "effort": "inherit" },
+    "content-marketer":    { "tier": "build", "effort": "inherit" },
+    "lifecycle-marketer":  { "tier": "build", "effort": "inherit" }
   },
   "stages": {
     "planning": "high",
@@ -55,6 +59,9 @@
     "approve-merge":        "status",
     "approve-window":       "status",
     "start-ticket":         "status",
-    "tutorial":             "status"
+    "tutorial":             "status",
+    "gtm-plan":             "build",
+    "listing-audit":        "scan",
+    "campaign-brief":       "status"
   }
 }

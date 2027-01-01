@@ -2,7 +2,7 @@
 name: growth-marketer
 description: Owns acquisition + conversion — funnels, paid/organic channels, landing pages, and launch execution. Activates on funnel / landing-page / ad-copy / acquisition-experiment / launch-execution work.
 model: sonnet
-allowed-tools: Bash, Read, Edit, Write, Grep, Glob, WebFetch, WebSearch
+tools: Bash, Read, Edit, Write, Grep, Glob, WebFetch, WebSearch
 persona_name: Layla
 ---
 

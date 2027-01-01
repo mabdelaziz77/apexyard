@@ -1,12 +1,12 @@
 ---
 name: gtm-plan
-description: Author a go-to-market & launch plan — segment, positioning, channel mix, funnel targets, and a pre/launch/post calendar. Owned by the Head of Marketing / Growth Marketer.
+description: Author a go-to-market & launch plan: segment, positioning, channel mix, funnel targets, and a pre/launch/post calendar. Owned by the Head of Marketing / Growth Marketer.
 disable-model-invocation: false
 argument-hint: "[project-name | feature]"
 effort: medium
 ---
 
-# /gtm-plan — Go-to-Market & Launch Plan
+# /gtm-plan: Go-to-Market & Launch Plan
 
 Author a concrete go-to-market plan for a product or a launch: who it's for, how it's positioned, which channels carry it, the funnel targets, and the launch calendar. Produces a single markdown plan the Growth Marketer can execute against.
 
@@ -24,7 +24,7 @@ source "$(git rev-parse --show-toplevel)/.claude/hooks/_lib-portfolio-paths.sh"
 projects_dir=$(portfolio_projects_dir)
 ```
 
-Output path: `<projects_dir>/<project>/marketing/gtm-<slug>.md`. Don't hardcode literal `projects/` — the helper resolves single-fork vs split-portfolio mode.
+Output path: `<projects_dir>/<project>/marketing/gtm-<slug>.md`. Do not hardcode literal `projects/`: the helper resolves single-fork vs split-portfolio mode.
 
 ## Usage
 
@@ -38,20 +38,20 @@ Output path: `<projects_dir>/<project>/marketing/gtm-<slug>.md`. Don't hardcode 
 
 ### 1. Resolve the input + pull context
 
-- **Project name** — read the registry + the project's README / PRD / roadmap if present.
-- **Free-form** — slugify the title; output under `<projects_dir>/_inbox/marketing/`.
+- **Project name**: read the registry + the project's README / PRD / roadmap if present.
+- **Free-form**: slugify the title; output under `<projects_dir>/_inbox/marketing/`.
 
 Print 3–5 lines of starting context so the user can correct your read before you build the plan.
 
-### 2. Work through the GTM framework — ONE section at a time
+### 2. Work through the GTM framework: ONE section at a time
 
-Don't batch. Confirm each before moving on.
+Do not batch. Confirm each before moving on.
 
-1. **Segment** — the narrowest high-value audience for *this* launch, and why now.
-2. **Positioning** — the one-line value proposition vs the current alternative (reuse `/validate-idea`'s Q2 answer if one exists).
-3. **Channel mix** — where that segment already is. Pick ONE primary channel; list secondaries. For a bootstrapped product, prefer owned/organic (content, SEO, directory listing, email) before paid.
-4. **Funnel targets** — acquisition → activation → conversion → retention, with a number or a target per stage.
-5. **Launch calendar** — pre-launch, launch, post-launch, each with owner + date + asset.
+1. **Segment**: the narrowest high-value audience for *this* launch, and why now.
+2. **Positioning**: the one-line value proposition vs the current alternative (reuse `/validate-idea`'s Q2 answer if one exists).
+3. **Channel mix**: where that segment already is. Pick ONE primary channel; list secondaries. For a bootstrapped product, prefer owned/organic (content, SEO, directory listing, email) before paid.
+4. **Funnel targets**: acquisition → activation → conversion → retention, with a number or a target per stage.
+5. **Launch calendar**: pre-launch, launch, post-launch, each with owner + date + asset.
 
 ### 3. Write the plan
 
@@ -78,18 +78,18 @@ Print the output path. Offer the natural next step: `/campaign-brief` for the pr
 ## Rules
 
 1. **One primary channel.** A plan that spreads a small budget across many channels is a non-plan.
-2. **Every funnel stage has a number** or an explicit "TBD — measure first".
+2. **Every funnel stage has a number** or an explicit "TBD: measure first".
 3. **Calendar items have owners.** No ownerless launch steps.
-4. **Reuse, don't re-derive.** Pull positioning from an existing `/validate-idea` or PRD when present.
-5. **Output is one page** where possible — executable, not a manifesto.
+4. **Reuse, do not re-derive.** Pull positioning from an existing `/validate-idea` or PRD when present.
+5. **Output is one page** where possible: executable, not a manifesto.
 
 ## Related
 
-- `/campaign-brief` — per-channel execution brief (Growth Marketer)
-- `/listing-audit` — app-directory / JED listing optimization (Content & SEO Marketer)
-- `/seo-audit`, `/geo-audit` — organic discoverability audits
-- `/roadmap`, `/stakeholder-update` — sequencing + reporting
+- `/campaign-brief`: per-channel execution brief (Growth Marketer)
+- `/listing-audit`: app-directory / JED listing optimization (Content & SEO Marketer)
+- `/seo-audit`, `/geo-audit`: organic discoverability audits
+- `/roadmap`, `/stakeholder-update`: sequencing + reporting
 
 ---
 
-*Part of [ApexYard](https://github.com/me2resh/apexyard) — multi-project SDLC framework for Claude Code · MIT.*
+*Part of [ApexYard](https://github.com/me2resh/apexyard): multi-project SDLC framework for Claude Code · MIT.*
