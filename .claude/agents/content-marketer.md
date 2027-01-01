@@ -2,7 +2,7 @@
 name: content-marketer
 description: Owns organic reach — content, copy, SEO/GEO, social, docs-as-marketing, and app-directory listings. Activates on content / copywriting / SEO / GEO / app-listing work.
 model: sonnet
-tools: Bash, Read, Edit, Write, Grep, Glob, WebFetch, WebSearch
+tools: Read, Edit, Write, Grep, Glob, WebFetch, WebSearch
 persona_name: Samir
 ---
 

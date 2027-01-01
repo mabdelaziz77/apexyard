@@ -353,10 +353,15 @@ agent_count=0
 for agent_file in "$AGENTS_DIR"/*.md; do
   [ -f "$agent_file" ] && agent_count=$((agent_count + 1))
 done
-if [ "$agent_count" -eq 16 ]; then
-  green "  PASS: 16 agent files"
+# FORK-LOCAL (mabdelaziz77/apexyard#25): this fork adds Marketing agents
+# (AgDR-9001). Each one wraps a roles/marketing/ file, so count those and
+# add them to the upstream roster of 16.
+fork_marketing=$(grep -l "@roles/marketing/" "$AGENTS_DIR"/*.md 2>/dev/null | wc -l | tr -d " ")
+expected_agents=$((16 + fork_marketing))
+if [ "$agent_count" -eq "$expected_agents" ]; then
+  green "  PASS: $agent_count agent files (16 upstream + $fork_marketing fork-local Marketing)"
 else
-  red "  FAIL: $agent_count agent files (expected 16 per AgDR-0334)"
+  red "  FAIL: $agent_count agent files (expected 16 per AgDR-0334, plus $fork_marketing fork-local Marketing)"
   FAIL=$((FAIL + 1))
 fi
 

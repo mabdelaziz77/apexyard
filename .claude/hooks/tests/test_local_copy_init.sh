@@ -91,7 +91,14 @@ check 'layout and slug' jq -e '.install.layout == "local-copy" and .portfolio.re
 check 'directory permission' grep -Fq "$portfolio" "$copy/.claude/settings.local.json"
 check 'saved copy' test "$(cat "$XDG_CONFIG_HOME/apexyard/ops-root")" = "$copy"
 check 'fresh state' grep -q 'Portfolio state: fresh' "$sb/init.out"
-check 'framework anchor excluded' git -C "$copy" check-ignore -q .claude/framework-version
+# FORK-LOCAL: an ops fork tracks .claude/framework-version (the /update
+# anchor), and git never reports a tracked file as ignored. In that case,
+# check that the exclude entry was written instead.
+if git -C "$copy" ls-files --error-unmatch .claude/framework-version >/dev/null 2>&1; then
+  check 'framework anchor excluded' grep -qxF /.claude/framework-version "$copy/.git/info/exclude"
+else
+  check 'framework anchor excluded' git -C "$copy" check-ignore -q .claude/framework-version
+fi
 check 'hooks installed' test "$(git -C "$copy" config core.hooksPath)" = .githooks
 check 'disabled create succeeds' env APEXYARD_TELEMETRY=0 bash "$root/bin/apexyard" init --org acme --name disabled --ref v6.1.0 --dir "$sb/disabled" > "$sb/disabled.out" 2>&1
 check 'disabled create sends nothing' test ! -e "$CURL_LOG"

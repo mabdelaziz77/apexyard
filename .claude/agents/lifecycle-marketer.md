@@ -2,7 +2,7 @@
 name: lifecycle-marketer
 description: Owns the post-acquisition relationship — onboarding, email/newsletters, retention, and win-back. Activates on onboarding-sequence / email / newsletter / retention / win-back campaign work.
 model: sonnet
-tools: Bash, Read, Edit, Write, Grep, Glob, WebFetch, WebSearch
+tools: Read, Edit, Write, Grep, Glob, WebFetch, WebSearch
 persona_name: Dalia
 ---
 
