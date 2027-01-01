@@ -9,7 +9,7 @@ import tempfile
 
 sys.dont_write_bytecode = True
 
-source = Path(sys.argv[1])
+source = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parents[3]
 spec = importlib.util.spec_from_file_location('writer', source / '.claude/hooks/lib/rule-excludes.py')
 writer = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(writer)
@@ -29,7 +29,7 @@ with tempfile.TemporaryDirectory() as temporary:
     (root / '.apexyard-fork').touch()
     hooks = root / '.claude/hooks'
     hooks.mkdir(parents=True)
-    for name in ['write-rule-excludes.sh', '_lib-ops-root.sh']:
+    for name in ['write-rule-excludes.sh', '_lib-ops-root.sh', '_lib-portfolio-paths.sh', '_lib-read-config.sh']:
         shutil.copy2(source / '.claude/hooks' / name, hooks / name)
     shutil.copytree(source / '.claude/hooks/lib', hooks / 'lib')
     (root / '.gitignore').write_text('.claude/settings.local.json\n.claude/session/\n')
@@ -207,3 +207,41 @@ with tempfile.TemporaryDirectory() as temporary:
     git(root, 'add', '-f', '.claude/settings.local.json')
     assert len(run().stderr.splitlines()) == 1 and target.read_bytes() == saved
     print('PASS: requirements 1–12 (load-order limitation documented separately).')
+
+    class _Flags:
+        O_RDONLY = 1
+
+    assert writer.open_read_flags(_Flags) == 1
+    _Flags.O_NOFOLLOW = 4
+    _Flags.O_NONBLOCK = 8
+    assert writer.open_read_flags(_Flags) == 13
+
+    probe = base / 'flag-probe'
+    probe.mkdir()
+    regular = probe / 'settings.json'
+    regular.write_bytes(b'{"ok":true}\n')
+    link = probe / 'link.json'
+    link.symlink_to(regular)
+    assert writer.read_safe(regular) == b'{"ok":true}\n'
+    try:
+        writer.read_safe(link)
+        raise AssertionError('symlink was read')
+    except ValueError as exc:
+        assert 'unsafe' in str(exc)
+    saved_flags = {}
+    for name in ('O_NOFOLLOW', 'O_NONBLOCK'):
+        if hasattr(os, name):
+            saved_flags[name] = getattr(os, name)
+            delattr(os, name)
+    try:
+        assert not hasattr(os, 'O_NOFOLLOW')
+        assert writer.read_safe(regular) == b'{"ok":true}\n'
+        try:
+            writer.read_safe(link)
+            raise AssertionError('symlink was read without O_NOFOLLOW')
+        except ValueError as exc:
+            assert 'unsafe' in str(exc)
+    finally:
+        for name, value in saved_flags.items():
+            setattr(os, name, value)
+    print('PASS: read_safe without O_NOFOLLOW')

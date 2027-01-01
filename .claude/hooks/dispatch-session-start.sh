@@ -5,9 +5,11 @@ set -euo pipefail
 HOOK_DIR="$(cd "$(dirname "$0")" && pwd -P)"
 INPUT=$(cat)
 # APEXYARD_SESSION_START_HOOK: pin-ops-root.sh
+# APEXYARD_SESSION_START_HOOK: write-session-snapshot.sh
 # APEXYARD_SESSION_START_HOOK: write-rule-excludes.sh
 # APEXYARD_SESSION_START_HOOK: onboarding-check.sh
 # APEXYARD_SESSION_START_HOOK: check-upstream-drift.sh
+# APEXYARD_SESSION_START_HOOK: check-framework-drift.sh
 # APEXYARD_SESSION_START_HOOK: check-jq-installed.sh
 # APEXYARD_SESSION_START_HOOK: check-git-hooks-installed.sh
 # APEXYARD_SESSION_START_HOOK: check-portfolio-config.sh
@@ -21,6 +23,8 @@ INPUT=$(cat)
 # APEXYARD_SESSION_START_HOOK: print-portfolio-primer.sh
 # APEXYARD_SESSION_START_HOOK: warn-unqualified-review-marker.sh
 # APEXYARD_SESSION_START_HOOK: warn-legacy-ticket-markers.sh
+# APEXYARD_SESSION_START_HOOK: print-progress-note.sh
+# APEXYARD_SESSION_START_HOOK: check-disk-budget.sh
 
 run_direct() {
   local script="$1" rc=0
@@ -38,6 +42,7 @@ scripts=(
   write-rule-excludes.sh
   onboarding-check.sh
   check-upstream-drift.sh
+  check-framework-drift.sh
   check-jq-installed.sh
   check-git-hooks-installed.sh
   check-portfolio-config.sh
@@ -51,10 +56,13 @@ scripts=(
   print-portfolio-primer.sh
   warn-unqualified-review-marker.sh
   warn-legacy-ticket-markers.sh
+  print-progress-note.sh
+  check-disk-budget.sh
 )
 
 # Pinning is the one ordering dependency. Run it before the remaining hooks.
 run_direct pin-ops-root.sh
+run_direct write-session-snapshot.sh
 
 if ! TMP_DIR=$(mktemp -d 2>/dev/null); then
   printf '%s\n' 'WARN: could not create SessionStart output directory; running remaining hooks directly.' >&2

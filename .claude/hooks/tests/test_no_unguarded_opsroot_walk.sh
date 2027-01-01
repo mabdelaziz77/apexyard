@@ -29,6 +29,7 @@
 # Exit 0 = clean, 1 = a dangerous (unguarded) strip-walk was found.
 
 set -u
+. "$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)/_test-session-isolation.sh"
 
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
 SELF=$(basename "$0")

@@ -134,7 +134,7 @@ Skills, and other configs** is enabled.
 
 The generated `.cursor/hooks.json` is a **thin overlay**. It only maps
 Cursor `session_id` onto `CLAUDE_CODE_SESSION_ID` so the ops-root pin
-works. It does not copy the 86 Claude Code gate entries. A leftover
+works. It does not copy the Claude Code gate entries. A leftover
 full copy in `~/.cursor/hooks.json` can double-fire or fail closed.
 Remove it with `bin/install-cursor-adapter.sh --uninstall` then
 re-install.
@@ -372,6 +372,11 @@ if [ "$CHECK" = "1" ]; then
 fi
 
 if [ "$CLEAN" = "1" ]; then
+  if [ -d "$ROOT/.cursor" ]; then
+    (cd "$ROOT" && find .cursor \( -type f -o -type l \)) | while IFS= read -r removed; do
+      echo "REMOVING (--clean): $removed" >&2
+    done
+  fi
   rm -rf "$ROOT/.cursor"
 fi
 
@@ -393,6 +398,12 @@ if [ "$USER_MODE" = "1" ]; then
   echo "Open the ops fork in Cursor, not a parent that also holds the portfolio."
   echo "Cursor skill root: .claude/skills/ (one entry per name; override wins)."
 else
+  # A hooks.json that differs can be a person's own, so keep a copy (#2324).
+  if [ -f "$ROOT/.cursor/hooks.json" ] && ! cmp -s "$OUT_OVERLAY/hooks.json" "$ROOT/.cursor/hooks.json"; then
+    backup=$(mktemp "$ROOT/.cursor/hooks.json.bak-$(date +%Y%m%d%H%M%S).XXXXXX")
+    cat "$ROOT/.cursor/hooks.json" > "$backup"
+    echo "KEPT: .cursor/hooks.json differed from the generated file. The previous file is now ${backup#"$ROOT"/}" >&2
+  fi
   rm -f "$ROOT/.cursor/hooks.json"
   cp "$OUT_OVERLAY/hooks.json" "$ROOT/.cursor/hooks.json"
   echo "Generated thin Cursor overlay from .claude:"

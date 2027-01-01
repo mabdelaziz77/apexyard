@@ -30,6 +30,11 @@
 #       Returns the absolute path to the reviews directory:
 #       <marker_home>/.claude/session/reviews
 #
+#   review_body_dir <marker_home>
+#   review_body_path <owner/repo> <pr> <role> [marker_home]
+#       The sanctioned review-body folder and one body file in it. A review
+#       agent writes its body there with the Write tool (#1840, AgDR-0266).
+#
 #   review_validate_rex_body <body_file>
 #       Exit 0 when the Rex review body has the required Output Format
 #       headings. Exit 1 otherwise. Does not write a marker.
@@ -102,6 +107,31 @@ review_marker_path() {
   printf '%s/%s__%s-%s.approved' "$reviews_dir" "$safe_repo" "$pr" "$role"
 }
 
+# review_body_dir <marker_home>
+# The one folder where a review agent may write with the Write tool
+# (me2resh/apexyard#1840, AgDR-0266): <marker_home>/.claude/session/reviews/bodies
+review_body_dir() {
+  printf '%s/bodies' "$(review_markers_dir "${1:-.}")"
+}
+
+# review_body_path <owner/repo> <pr> <role> [marker_home]
+# The review-body file for one review, in review_body_dir. The name uses the
+# marker qualifier with a .md suffix, for example
+# <home>/.claude/session/reviews/bodies/me2resh__apexyard__42-rex.md.
+# limit-reviewer-writes.sh lets a review agent write only in that folder.
+review_body_path() {
+  local repo="${1:-}" pr="${2:-}" role="${3:-}"
+  local marker_home="${4:-${MARKER_HOME:-.}}" safe_repo safe_pr safe_role
+  if [ -z "$repo" ] || [ -z "$pr" ] || [ -z "$role" ]; then
+    echo "_lib-review-markers.sh: review_body_path requires <owner/repo> <pr> <role>" >&2
+    return 1
+  fi
+  safe_repo=$(printf '%s' "$repo" | sed 's#/#__#' | tr -c 'A-Za-z0-9._-' '_')
+  safe_pr=$(printf '%s' "$pr" | tr -c '0-9' '_')
+  safe_role=$(printf '%s' "$role" | tr -c 'A-Za-z0-9._-' '_')
+  printf '%s/%s__%s-%s.md' "$(review_body_dir "$marker_home")" "$safe_repo" "$safe_pr" "$safe_role"
+}
+
 # ---------------------------------------------------------------------------
 # ACTIVE-REVIEWER MARKER PATH — session-scoped (me2resh/apexyard#1376)
 # ---------------------------------------------------------------------------
@@ -142,7 +172,7 @@ review_marker_path() {
 # Output (stdout): the absolute marker path.
 active_reviewer_marker_path() {
   local marker_home="${1:-.}"
-  local sid="${2:-${CLAUDE_CODE_SESSION_ID:-}}"
+  local sid="${2:-${CLAUDE_CODE_SESSION_ID:-${APEXYARD_SESSION_ID:-}}}"
   local repo="${3:-}" pr="${4:-}" kind="${5:-}"
   local base="${marker_home}/.claude/session/active-reviewer"
 
@@ -174,7 +204,7 @@ active_reviewer_marker_path() {
 # The directory that holds this session's per-review markers.
 active_reviewers_dir() {
   local marker_home="${1:-.}"
-  local sid="${2:-${CLAUDE_CODE_SESSION_ID:-}}"
+  local sid="${2:-${CLAUDE_CODE_SESSION_ID:-${APEXYARD_SESSION_ID:-}}}"
   local safe_sid
   safe_sid=$(printf '%s' "${sid:-nosession}" | tr -c 'A-Za-z0-9._-' '_')
   printf '%s/.claude/session/active-reviewers/%s' "$marker_home" "$safe_sid"
@@ -184,7 +214,7 @@ active_reviewers_dir() {
 # Prints every active-reviewer marker file for this session, one per line:
 # the per-review files first, then the legacy single file when it exists.
 active_reviewer_marker_files() {
-  local marker_home="${1:-.}" sid="${2:-${CLAUDE_CODE_SESSION_ID:-}}"
+  local marker_home="${1:-.}" sid="${2:-${CLAUDE_CODE_SESSION_ID:-${APEXYARD_SESSION_ID:-}}}"
   local d f legacy
   d=$(active_reviewers_dir "$marker_home" "$sid")
   if [ -d "$d" ]; then
@@ -284,7 +314,7 @@ review_caller_class() {
     return 0
   fi
   if [ -n "$aid" ]; then
-    sid="${CLAUDE_CODE_SESSION_ID:-}"
+    sid="${CLAUDE_CODE_SESSION_ID:-${APEXYARD_SESSION_ID:-}}"
     [ -n "$sid" ] || sid=$(printf '%s' "$input" | jq -r '.session_id // empty' 2>/dev/null || true)
     if [ -n "$home" ] && active_reviewer_any_marker "$home" "$sid"; then
       printf 'reviewer'

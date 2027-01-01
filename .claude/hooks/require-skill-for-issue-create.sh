@@ -26,6 +26,14 @@ set -u
 
 INPUT=$(cat)
 TOOL_NAME=$(echo "$INPUT" | jq -r '.tool_name // empty' 2>/dev/null)
+case "$TOOL_NAME" in
+  Bash|Edit|Write|MultiEdit|NotebookEdit|'') ;;
+  *)
+    # shellcheck source=/dev/null
+    . "$(dirname "$0")/_lib-fail-closed-json.sh" || exit 2
+    if hook_is_shell_call "$INPUT"; then TOOL_NAME=Bash; fi
+    ;;
+esac
 if [ "$TOOL_NAME" != "Bash" ]; then
   exit 0
 fi
@@ -77,8 +85,8 @@ NORM_CMD=$(echo "$COMMAND" | tr -s '[:space:]' ' ')
 # Substring-anywhere matching false-positives on commit messages or
 # scripts that mention the pattern in prose, e.g.
 # `git commit -m "...mentions gh issue create..."`.
-# Do not match `$(pat…)` here: /tickets-batch, /roadmap, /spike-close
-# --promote, and /prototype-close assign `result="$(tracker_create …)"`
+# Do not match `$(pat…)` here: /task --batch, /roadmap, /spike --close
+# --promote, and /prototype --close assign `result="$(tracker_create …)"`
 # without writing the active-issue-skill marker. Wrapped-create detection
 # for ORBIT lives only in require-orbit-slice-for-ticket.sh (AgDR-0217).
 MATCHED=""
@@ -122,7 +130,12 @@ case "$MATCHED" in
 esac
 
 # Bootstrap-skill exemption — same shape as require-active-ticket.sh.
-BOOTSTRAP_MARKER="$MARKER_HOME/.claude/session/active-bootstrap"
+# shellcheck source=/dev/null
+[ ! -r "$HOOK_DIR/_lib-session-markers.sh" ] || . "$HOOK_DIR/_lib-session-markers.sh"
+BOOTSTRAP_MARKER=""
+if command -v active_bootstrap_marker_path >/dev/null 2>&1; then
+  BOOTSTRAP_MARKER=$(active_bootstrap_marker_path "$MARKER_HOME") || BOOTSTRAP_MARKER=""
+fi
 if [ -f "$BOOTSTRAP_MARKER" ]; then
   active_bootstrap=$(tr -d '[:space:]' < "$BOOTSTRAP_MARKER" 2>/dev/null)
   if [ -n "$active_bootstrap" ] && command -v config_get >/dev/null 2>&1; then
@@ -133,7 +146,12 @@ if [ -f "$BOOTSTRAP_MARKER" ]; then
 fi
 
 # Ticket-skill marker — a structured skill is in flight.
-SKILL_MARKER="$MARKER_HOME/.claude/session/active-issue-skill"
+# shellcheck source=/dev/null
+[ ! -r "$HOOK_DIR/_lib-session-markers.sh" ] || . "$HOOK_DIR/_lib-session-markers.sh"
+SKILL_MARKER=""
+if command -v active_issue_skill_marker_path >/dev/null 2>&1; then
+  SKILL_MARKER=$(active_issue_skill_marker_path "$MARKER_HOME") || SKILL_MARKER=""
+fi
 if [ -f "$SKILL_MARKER" ]; then
   active_skill=$(tr -d '[:space:]' < "$SKILL_MARKER" 2>/dev/null)
   if [ -n "$active_skill" ]; then
