@@ -10,6 +10,8 @@ effort: medium
 
 Author a concrete go-to-market plan for a product or a launch: who it's for, how it's positioned, which channels carry it, the funnel targets, and the launch calendar. Produces a single markdown plan the Growth Marketer can execute against.
 
+Writing: read docs/skills/shared/writing-rule.md before you write a durable artifact.
+
 ## Activated role
 
 Activate the **[Head of Marketing](../../../roles/marketing/head-of-marketing.md)** (Rashid) for the strategy/positioning/channel decisions, with handoff to the **[Growth Marketer](../../../roles/marketing/growth-marketer.md)** (Layla) for the executable funnel + calendar. Print the activation marker per `.claude/rules/role-triggers.md` § "How to signal activation".

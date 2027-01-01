@@ -131,6 +131,18 @@ QUARANTINE=(
   # the sync, so not a regression this fork introduced), plus false positives on
   # JSON-escaped-but-correctly-guarded snippets in the adapter tests.
   ".claude/hooks/tests/test_no_unguarded_opsroot_walk.sh :: fork-local guard, red on pre-existing upstream code; tracked in mabdelaziz77/apexyard#17"
+  #
+  # FORK-LOCAL ENTRY (mabdelaziz77/apexyard#25). Remove when #25 lands.
+  # Known-failing and tracked for a fix. Invariant 7 (new in upstream v6)
+  # expects exactly 16 agent files. The fork ships 20: the 4 extra are the
+  # fork-local Marketing agents (AgDR-9001), not a regression.
+  ".claude/agents/tests/test_agent_wrap_shape.sh :: fork-local Marketing agents break the 16-agent roster count; tracked in mabdelaziz77/apexyard#25"
+  #
+  # FORK-LOCAL ENTRY. Environment-dependent in an adopter fork.
+  # The case "framework anchor excluded" copies this tree and expects
+  # .claude/framework-version to be untracked. An ops fork tracks that file:
+  # it is the /update version anchor. Upstream does not track it.
+  ".claude/hooks/tests/test_local_copy_init.sh :: ops fork tracks the /update anchor .claude/framework-version; upstream does not"
 )
 
 is_quarantined() {

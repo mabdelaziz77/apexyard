@@ -10,6 +10,8 @@ effort: medium
 
 Audit a product's listing on an app directory or marketplace (Joomla Extensions Directory, plugin repos, app stores) and produce a prioritised set of fixes to improve discovery and conversion. The directory is often the highest-intent acquisition channel for an extension/plugin: this is where browsers become installs.
 
+Writing: read docs/skills/shared/writing-rule.md before you write a durable artifact.
+
 ## Activated role
 
 Activate the **[Content & SEO Marketer](../../../roles/marketing/content-marketer.md)** (Samir). Print the activation marker per `.claude/rules/role-triggers.md` § "How to signal activation".

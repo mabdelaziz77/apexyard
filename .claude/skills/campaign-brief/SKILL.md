@@ -10,6 +10,8 @@ effort: low
 
 Turn a go-to-market plan's channel line into an executable brief: one channel, one objective, one audience, a clear message, the assets needed, the budget, and the metric that says it worked. Keeps campaigns tight and measurable.
 
+Writing: read docs/skills/shared/writing-rule.md before you write a durable artifact.
+
 ## Activated role
 
 Activate the **[Growth Marketer](../../../roles/marketing/growth-marketer.md)** (Layla), with a content handoff to the **[Content & SEO Marketer](../../../roles/marketing/content-marketer.md)** (Samir) for copy/assets. Print the activation marker per `.claude/rules/role-triggers.md` § "How to signal activation".

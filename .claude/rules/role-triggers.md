@@ -1,6 +1,6 @@
 # Role Triggers — When to Activate Which Role
 
-This fork ships **16 role definitions** (12 upstream and 4 fork-local Marketing roles, AgDR-0053) in `roles/{department}/`. They are not all loaded into every session (context efficiency, most of the files are idle during any given task). Instead, a role is **activated** when a specific condition is met: you read the role file, adopt its identity, responsibilities, and constraints for the duration of the task, then hand off to the next role in the chain.
+This fork ships **16 role definitions** (12 upstream and 4 fork-local Marketing roles, AgDR-9001) in `roles/{department}/`. They are not all loaded into every session (context efficiency, most of the files are idle during any given task). Instead, a role is **activated** when a specific condition is met: you read the role file, adopt its identity, responsibilities, and constraints for the duration of the task, then hand off to the next role in the chain.
 
 AgDR-0301 reduced the roster from 23 agents to 15. Eight roles merged into five receivers, and their role files are redirect stubs for one release. There is no department-head role. Head-level approvals go to the **human approver**: the person who records each per-PR merge approval. The config key `.review_markers.human_approver_title` only sets the title that hooks print (default `CEO`). No hook records a head-level decision, so record it in an AgDR or in the PR approval comment. No agent approves its own work.
 

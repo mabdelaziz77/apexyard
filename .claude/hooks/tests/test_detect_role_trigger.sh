@@ -447,7 +447,7 @@ else
   echo "PASS [path trigger: source file does not fire Solution Architect]"
   PASS=$((PASS+1))
 fi
-# --- (6) Marketing department — AgDR-0053 ------------------------------------
+# --- (6) Marketing department — AgDR-9001 ------------------------------------
 # Prompted activation for the four marketing roles. Head of Marketing is
 # isolated-work-class ("MAY spawn ... subagent_type"); Growth / Content & SEO /
 # Lifecycle are in-flow-class ("read <file> to adopt its lens in-thread").

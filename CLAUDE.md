@@ -47,7 +47,7 @@ Each role has a **persona name** — a short identifier used in conversation, PR
 | Security | Hakim (Security Auditor), Hamza (Pen Tester) | `roles/security/` |
 | Utility | Sami (Bulk Reader), Rex (Code Reviewer), Munir (Dependency Auditor), Naqid (Contrarian) | `.claude/agents/` |
 | Data | Anwar (Data Engineer) | `roles/data/` |
-| Marketing (fork-local, AgDR-0053) | Rashid (Head), Layla (Growth), Samir (Content & SEO), Dalia (Lifecycle) | `roles/marketing/` |
+| Marketing (fork-local, AgDR-9001) | Rashid (Head), Layla (Growth), Samir (Content & SEO), Dalia (Lifecycle) | `roles/marketing/` |
 
 There are no department-head agents upstream. Head-level approvals go to the human approver (AgDR-0301). The fork-local Head of Marketing (Rashid) is an agent role, not an approver.
 
@@ -143,7 +143,7 @@ Framework PRs merge to `dev`. Managed projects merge to `main`. See `docs/releas
 
 Read `docs/claude-md-reference.md` when you need one of these tables: the skill list, the templates, the `.claude/` layer, the reusable CI/CD pipelines, or the quick reference. The harness also lists the skills at session start. See `docs/getting-started.md` for the integration model.
 
-Fork-local Marketing skills (AgDR-0053): `/gtm-plan` (go-to-market and launch plan), `/campaign-brief` (single-channel campaign brief), `/listing-audit` (app-directory / JED listing audit).
+Fork-local Marketing skills (AgDR-9001): `/gtm-plan` (go-to-market and launch plan), `/campaign-brief` (single-channel campaign brief), `/listing-audit` (app-directory / JED listing audit).
 
 ---
 
