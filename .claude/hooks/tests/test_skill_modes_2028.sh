@@ -135,6 +135,13 @@ steps() { grep -E '^#{2,4} ' | grep -v '^### Prefill flags'; }
 # me2resh/apexyard#2177 (AgDR-0327) added a Scenarios section to the batch
 # body templates on purpose. Compare the batch mode only up to that part.
 upto() { if [ "$1" = tickets-batch ]; then awk '/^## Body templates/{exit} 1'; else cat; fi; }
+# FORK-LOCAL: the base commit is on upstream dev. An ops fork merges only
+# upstream main, so its own history may lack the commit. Fetch it from
+# upstream by full SHA (git fetch needs the full id) before the comparison.
+# Skip only if that fetch fails.
+git -C "$ROOT" cat-file -e "$BASE_SHA^{commit}" 2>/dev/null \
+  || git -C "$ROOT" fetch -q --no-tags https://github.com/me2resh/apexyard.git 2812c1557380129639248dfc462b0bbe620dbc6a >/dev/null 2>&1 \
+  || true
 if git -C "$ROOT" cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
   for p in spike-close:spike-close prototype-close:prototype-close tickets-batch:task-batch; do
     old=${p%%:*}; new="$SK/_lib-modes/${p##*:}.md"

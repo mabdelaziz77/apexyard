@@ -95,10 +95,11 @@ workspace/*
 # Portfolio data lives in a separate private repo (split-portfolio v2).
 # See docs/multi-project.md.
 # Anchored to the repo root so nested folders such as .claude/skills/projects/
-# stay tracked. onboarding.yaml is already ignored above.
+# stay tracked. onboarding.yaml and workspace/* are already ignored above.
+# projects/README.md stays tracked so a fresh install has the folder.
 /apexyard.projects.yaml
-/projects
-/workspace
+/projects/*
+!/projects/README.md
 
 # Fork-local hooks kept out of the public fork — adopter-specific, never
 # shipped upstream. (build-package: rebuilds a project's installable artifact
