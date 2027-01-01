@@ -90,6 +90,13 @@ in-flow): the strategic Head is isolated; the executing specialists are in-flow.
   Growth Marketer) can be added later without changing this design — the plumbing already supports
   label-based triggers.
 
+## Addendum: v6.2.0 sync (mabdelaziz77/apexyard#23)
+
+- **Renumbered**: this record was AgDR-0053. Upstream v6.2.0 added its own AgDR-0053 (sync PR merge strategy), so this record moved to AgDR-9001.
+- **Fork numbering convention**: fork-local framework AgDRs use the 9xxx range, so they never collide with upstream numbers. `/decide` adds 1 to the highest number, so the next AgDR in this fork is AgDR-9002. Keep that. Project and portfolio AgDRs go to the private portfolio repo, not here.
+- **v6 roster**: upstream v6 removed the department-head agents and several specialist roles. Marketing handoffs now name the v6 receivers: Product Manager, UI Designer and Data Engineer. The Head of Marketing recommends strategy, launch plans and budget to the human approver. It approves nothing.
+- **Agent tools**: Bash is removed from head-of-marketing, content-marketer and lifecycle-marketer. Only growth-marketer keeps it.
+
 ## Artifacts
 
 - Issue: [mabdelaziz77/apexyard#9](https://github.com/mabdelaziz77/apexyard/issues/9)

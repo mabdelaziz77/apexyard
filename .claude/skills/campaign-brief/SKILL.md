@@ -64,12 +64,12 @@ Look for `<projects_dir>/<project>/marketing/gtm-*.md`. If found, pull the segme
 ## Assets needed   (→ Content & SEO Marketer for copy)
 ## Budget + dates
 ## Success metric + kill line
-## Tracking   (→ Data Analyst: what to instrument)
+## Tracking   (→ Data Engineer: what to instrument)
 ```
 
 ### 4. Confirm + hand off
 
-Print the output path. Hand asset creation to the Content & SEO Marketer and tracking to the Data Analyst.
+Print the output path. Hand asset creation to the Content & SEO Marketer and tracking to the Data Engineer.
 
 ## Rules
 
