@@ -45,6 +45,10 @@
 # The typed /approve-merge path omits approval_channel and stays at
 # skill_version=2. Carry-over rules are the same for both.
 #
+# When no CEO marker exists, an approval window (me2resh/apexyard#2270,
+# AgDR-0341) can stand in for it. approval_window_gate in
+# _lib-approval-window.sh checks every window condition and fails closed.
+#
 # Other fields (approved_at, approval_summary) are written by the skill
 # or the menu hook. The menu path checks them. The typed path does not.
 #
@@ -114,9 +118,9 @@ _require_lib() {
 _require_lib "$(dirname "$0")/_lib-extract-pr.sh" \
   is_merge_command is_merge_command_raw \
   _run_awk_or_fallback join_shell_continuations _join_shell_continuations_fallback \
-  _scrub_merge_command _normalize_json_escapes \
+  _scrub_merge_command _has_split_merge_phrase _normalize_json_escapes \
   has_conflicting_repo_flags merge_command_uses_variable extract_pr_number resolve_merge_repo \
-  resolve_pr_head resolve_pr_head_branch
+  resolve_pr_head resolve_pr_head_branch resolve_pr_base_ref
 # Repo-qualified marker path helper (#485).
 _require_lib "$(dirname "$0")/_lib-review-markers.sh" \
   review_marker_path unqualified_marker_hint
@@ -189,6 +193,13 @@ if [ -z "$COMMAND" ]; then
   exit 0
 fi
 
+_has_split_merge_phrase "$COMMAND"
+scan_status=$?
+if [ "$scan_status" -eq 2 ]; then
+  echo "BLOCKED: merge gate could not scan the command. Check awk and the command size." >&2
+  exit 2
+fi
+
 if ! is_merge_command "$COMMAND"; then
   exit 0
 fi
@@ -198,7 +209,7 @@ if has_conflicting_repo_flags "$COMMAND"; then
   exit 2
 fi
 
-if merge_command_uses_variable "$COMMAND"; then
+if merge_command_uses_variable "$COMMAND" "$scan_status"; then
   echo "BLOCKED: merge gate cannot resolve a merge command containing an unexpanded PR or repo variable. Re-run with literal values." >&2
   exit 2
 fi
@@ -343,10 +354,8 @@ fi
 # every caller of $BASE_REF_NAME already degrades correctly on empty (the
 # carry-over functions require it non-empty and return "unknown" without
 # it; print_behind_base_note already skips on empty CMD_REPO first).
-BASE_REF_NAME=""
-if [ -n "${CMD_REPO:-}" ]; then
-  BASE_REF_NAME=$(gh pr view "$PR_NUMBER" --repo "$CMD_REPO" --json baseRefName -q '.baseRefName' 2>/dev/null)
-fi
+# resolve_pr_base_ref reads the dispatcher snapshot first (AgDR-0256).
+BASE_REF_NAME=$(resolve_pr_base_ref "$PR_NUMBER" "${CMD_REPO:-}")
 
 # --- Optional behind-base note, shared by the two blocks below (#1386) ---
 # Advisory only — it adds NO new blocking condition. Both call sites already
@@ -460,10 +469,27 @@ REX_SHA=$(tr -d '[:space:]' < "$REX_APPROVAL")
 # merge-tree mismatch all fall through to the ordinary stale-marker block
 # below. No agent writes a marker for this. The gate decides on its own,
 # from state a local file write cannot fabricate.
+# #2192: a conflict-free rebase also carries over when the new head descends from
+# the base tip and its tree equals an isolated merge-tree of REX_SHA and
+# that tip (off with merge.rebase_carry_over: false). Every carry-over also
+# needs equal change fingerprints and prints an EVIDENCE line. AgDR-0330.
 _CARRY_OVER="false"
 if [ -n "$REX_SHA" ] && [ -n "$CURRENT_SHA" ] && [ "$REX_SHA" != "$CURRENT_SHA" ] \
    && command -v rex_approval_carries_over >/dev/null 2>&1; then
-  _CARRY_OVER=$(rex_approval_carries_over "${CMD_REPO:-}" "$REX_SHA" "$CURRENT_SHA" "${BASE_REF_NAME:-}")
+  # Call in this shell (not only via `$()`) so the GraphQL memo stays for
+  # the CEO check below (#1796).
+  rex_approval_carries_over "${CMD_REPO:-}" "$REX_SHA" "$CURRENT_SHA" "${BASE_REF_NAME:-}" >/dev/null
+  _CARRY_OVER="${_REX_CARRY_LAST:-unknown}"
+  # Evidence line (#2192): the update kind and both change fingerprints.
+  if [ "$_CARRY_OVER" = "true" ]; then
+    # EVIDENCE, not NOTE: a NOTE on a pass reads as "not verified" to
+    # apexyard-pr-status, and this line is verified evidence.
+    printf 'EVIDENCE: Rex approval carries over (%s).\n' "${_REX_CARRY_EVIDENCE:-no evidence recorded}" >&2
+  fi
+fi
+if [ "$_CARRY_OVER" = "timeout" ]; then
+  # apexyard_gh already printed the BLOCKED timeout line (#1796).
+  exit 2
 fi
 if [ -n "$REX_SHA" ] && [ -n "$CURRENT_SHA" ] && [ "$REX_SHA" != "$CURRENT_SHA" ] \
    && [ "$_CARRY_OVER" != "true" ]; then
@@ -635,6 +661,30 @@ MSG
       CEO_SKILL_VERSION="$_inline_skill_version"
     fi
   fi
+  # --- Approval window branch (me2resh/apexyard#2270, AgDR-0341) ---
+  # No per-PR human marker. A human approval window can stand in for it
+  # only when approval_window_gate proves every condition: an active window
+  # for this exact repo, the repo opted in, Rex at the current HEAD (no
+  # carry-over) in the marker AND in a posted forge review, a merge command
+  # pinned with --match-head-commit, green CI, not behind, not release or
+  # sync, no excluded path, Hakim's posted approval for a security trigger
+  # path, and a pre-merge QA PASS when works_check is required.
+  # rc 0 allows and writes evidence. rc 2 blocks with a reason. rc 1
+  # (no window) and a missing library fall through to the block below.
+  # block-merge-on-red-ci.sh still runs as its own gate.
+  if [ "$_INLINE_CEO_MARKER" != "valid" ] && [ -r "$HOOK_DIR/_lib-approval-window.sh" ]; then
+    # shellcheck source=/dev/null
+    if . "$HOOK_DIR/_lib-approval-window.sh" && command -v approval_window_gate >/dev/null 2>&1; then
+      approval_window_gate "$MARKER_HOME" "${CMD_REPO:-}" "$PR_NUMBER" "$CURRENT_SHA" "$REX_SHA" "$COMMAND"
+      _AW_RC=$?
+      if [ "$_AW_RC" -eq 0 ]; then
+        exit 0
+      fi
+      if [ "$_AW_RC" -ne 1 ]; then
+        exit 2
+      fi
+    fi
+  fi
   if [ "$_INLINE_CEO_MARKER" != "valid" ]; then
     cat >&2 <<MSG
 BLOCKED: PR #${PR_NUMBER} has Rex approval but no ${APPROVER_TITLE} approval marker.
@@ -791,7 +841,17 @@ fi
 _CEO_CARRY_OVER="false"
 if [ -n "$CEO_SHA" ] && [ -n "$CURRENT_SHA" ] && [ "$CEO_SHA" != "$CURRENT_SHA" ] \
    && command -v rex_approval_carries_over >/dev/null 2>&1; then
-  _CEO_CARRY_OVER=$(rex_approval_carries_over "${CMD_REPO:-}" "$CEO_SHA" "$CURRENT_SHA" "${BASE_REF_NAME:-}")
+  # Same process as the Rex walk — reuses the memoised chain when the head
+  # and base match (#1796).
+  rex_approval_carries_over "${CMD_REPO:-}" "$CEO_SHA" "$CURRENT_SHA" "${BASE_REF_NAME:-}" >/dev/null
+  _CEO_CARRY_OVER="${_REX_CARRY_LAST:-unknown}"
+  if [ "$_CEO_CARRY_OVER" = "true" ]; then
+    printf 'EVIDENCE: %s approval carries over (%s).\n' "$APPROVER_TITLE" "${_REX_CARRY_EVIDENCE:-no evidence recorded}" >&2
+  fi
+fi
+if [ "$_CEO_CARRY_OVER" = "timeout" ]; then
+  # apexyard_gh already printed the BLOCKED timeout line (#1796).
+  exit 2
 fi
 if [ -n "$CEO_SHA" ] && [ -n "$CURRENT_SHA" ] && [ "$CEO_SHA" != "$CURRENT_SHA" ] \
    && [ "$_CEO_CARRY_OVER" != "true" ]; then

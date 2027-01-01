@@ -116,8 +116,10 @@ _require_lib() {
 _require_lib "$(dirname "$0")/_lib-extract-pr.sh" \
   is_merge_command is_merge_command_raw \
   _run_awk_or_fallback join_shell_continuations _join_shell_continuations_fallback \
-  _scrub_merge_command _normalize_json_escapes \
-  has_conflicting_repo_flags merge_command_uses_variable extract_pr_number resolve_merge_repo resolve_pr_head
+  _scrub_merge_command _has_split_merge_phrase _normalize_json_escapes \
+  has_conflicting_repo_flags merge_command_uses_variable extract_pr_number resolve_merge_repo resolve_pr_head \
+  resolve_pr_base_ref resolve_pr_base_config \
+  prmeta_get prmeta_file_list
 # Repo-qualified marker path helper (#485).
 _require_lib "$(dirname "$0")/_lib-review-markers.sh" \
   review_marker_path unqualified_marker_hint
@@ -183,6 +185,13 @@ if [ -z "$COMMAND" ]; then
   exit 0
 fi
 
+_has_split_merge_phrase "$COMMAND"
+scan_status=$?
+if [ "$scan_status" -eq 2 ]; then
+  echo "BLOCKED: merge gate could not scan the command. Check awk and the command size." >&2
+  exit 2
+fi
+
 if ! is_merge_command "$COMMAND"; then
   exit 0
 fi
@@ -192,7 +201,7 @@ if has_conflicting_repo_flags "$COMMAND"; then
   exit 2
 fi
 
-if merge_command_uses_variable "$COMMAND"; then
+if merge_command_uses_variable "$COMMAND" "$scan_status"; then
   echo "BLOCKED: design-review gate cannot resolve a merge command containing an unexpanded PR or repo variable. Re-run with literal values." >&2
   exit 2
 fi
@@ -242,7 +251,7 @@ if [ ! -r "$HOOK_DIR/_lib-ui-paths.sh" ] || ! . "$HOOK_DIR/_lib-ui-paths.sh" 2>/
   echo "BLOCKED: design-review gate could not load its UI pattern list (_lib-ui-paths.sh). Refusing to merge until the list can be read." >&2
   exit 2
 fi
-UI_GLOBS=$(ui_effective_globs "$REPO_ROOT")
+UI_GLOBS=$(ui_project_globs "$REPO_ROOT")
 if [ -z "$(printf '%s' "$UI_GLOBS" | tr -d '[:space:]')" ]; then
   echo "BLOCKED: design-review gate resolved an empty UI pattern list. Refusing to merge until the list can be read." >&2
   exit 2
@@ -251,19 +260,64 @@ fi
 # Get the PR's changed files. The diff endpoint rejects responses over 300
 # files; the files API is paginated and supports larger PRs. It caps at 3,000
 # files, so refuse to evaluate a truncated result rather than fail open.
-CHANGED_FILE_LIST=$(mktemp "${TMPDIR:-/tmp}/apexyard-pr-files.XXXXXX") || exit 2
+#
+# The dispatcher snapshot gives the count and the list first (AgDR-0256).
+# On a miss, the gate makes its own two calls. It reads the output straight
+# into memory. A temporary file let a same-uid process rewrite the list
+# between the write and the read (AgDR-0256 D2 rules 24 and 25).
 CHANGED_RC=0
 TOTAL_FILES=""
-if [ -z "$CMD_REPO" ] || ! TOTAL_FILES=$(gh api "repos/${CMD_REPO}/pulls/${PR_NUMBER}" --jq '.changed_files' 2>/dev/null) || ! printf '%s' "$TOTAL_FILES" | grep -qE '^[0-9]+$' || [ "$TOTAL_FILES" -gt 3000 ] || ! gh api --paginate "repos/${CMD_REPO}/pulls/${PR_NUMBER}/files?per_page=100" --jq '.[].filename' >"$CHANGED_FILE_LIST" 2>/dev/null; then
-  CHANGED_RC=1
+CHANGED=""
+if [ -n "$CMD_REPO" ] && CHANGED=$(prmeta_file_list "$PR_NUMBER" "$CMD_REPO") \
+  && TOTAL_FILES=$(prmeta_get count "$PR_NUMBER" "$CMD_REPO"); then
+  CHANGED_RC=0
+else
+  CHANGED=""
+  TOTAL_FILES=""
+  if [ -z "$CMD_REPO" ] || ! TOTAL_FILES=$(apexyard_gh api "repos/${CMD_REPO}/pulls/${PR_NUMBER}" --jq '.changed_files' 2>/dev/null) || ! printf '%s' "$TOTAL_FILES" | grep -qE '^[0-9]+$' || [ "$TOTAL_FILES" -gt 3000 ] || ! CHANGED=$(apexyard_gh api --paginate "repos/${CMD_REPO}/pulls/${PR_NUMBER}/files?per_page=100" --jq '.[].filename' 2>/dev/null); then
+    CHANGED_RC=1
+  fi
 fi
-CHANGED_COUNT=$(wc -l <"$CHANGED_FILE_LIST" 2>/dev/null | tr -d ' ')
-CHANGED_COUNT=${CHANGED_COUNT:-0}
-CHANGED=$(cat "$CHANGED_FILE_LIST" 2>/dev/null)
-rm -f "$CHANGED_FILE_LIST"
 if [ "$CHANGED_RC" -ne 0 ] || [ -z "$CHANGED" ] || [ "$TOTAL_FILES" -gt 3000 ]; then
   echo "BLOCKED: design-review gate could not determine the PR's changed files. Refusing to merge until the diff can be verified." >&2
   exit 2
+fi
+
+# A PR that changes the tracked project config must not narrow the gate that
+# judges it (#2104, AgDR-0310). Only then, read the narrowing settings from
+# the base branch. An absent or unreadable base copy gives the built-in
+# defaults and no exclusions. A local `.ui_paths` may still add patterns.
+# A PR that leaves the config alone keeps the local config unchanged.
+CONFIG_IN_PR=0
+BASE_CONFIG=""
+if printf '%s\n' "$CHANGED" | grep -qxF '.claude/project-config.json'; then
+  CONFIG_IN_PR=1
+  BASE_CONFIG=$(resolve_pr_base_config "$PR_NUMBER" "$CMD_REPO")
+  if [ -z "$BASE_CONFIG" ]; then
+    echo "NOTE: design-review gate could not read the base branch project config. Using the default UI paths and no exclusions." >&2
+  fi
+  BASE_UI=$(printf '%s' "$BASE_CONFIG" | jq -r '.ui_paths // [] | map(select(type == "string" and test("\\S"))) | .[]' 2>/dev/null)
+  if [ -z "$BASE_UI" ]; then
+    BASE_UI=$(ui_default_globs)
+  fi
+  HEAD_UI=""
+  if [ -n "$REPO_ROOT" ] && [ -f "${REPO_ROOT}/.claude/project-config.json" ]; then
+    HEAD_UI=$(jq -r '.ui_paths // [] | map(select(type == "string" and test("\\S"))) | .[]' "${REPO_ROOT}/.claude/project-config.json" 2>/dev/null)
+  fi
+  UI_GLOBS=$BASE_UI
+fi
+
+# The sibling overlay can only tighten the resolved project value.
+if [ -r "$HOOK_DIR/_lib-config-guard.sh" ]; then
+  # shellcheck source=/dev/null
+  . "$HOOK_DIR/_lib-config-guard.sh"
+  UI_GLOBS=$(config_overlay_lines ui_paths "$UI_GLOBS" paths "$REPO_ROOT")
+fi
+
+# Add head paths after the overlay guard compares against the base list.
+if [ "$CONFIG_IN_PR" = 1 ] && [ -n "$HEAD_UI" ]; then
+  UI_GLOBS="${UI_GLOBS}
+${HEAD_UI}"
 fi
 
 TOUCHED_UI=""
@@ -282,8 +336,25 @@ done <<< "$CHANGED"
 # touched-UI set even when UI_GLOBS matched. Lets adopters keep the broad
 # defaults while carving out specific directories (e.g. `^docs/examples/`,
 # `^wiki/artifacts/`) where `.jsx`/`.tsx` files are doc samples not UI (#275).
-if [ -n "$REPO_ROOT" ] && [ -f "${REPO_ROOT}/.claude/project-config.json" ]; then
+# When the PR changes the project config, exclusions come from the base copy only.
+EXCLUDE=""
+if [ "$CONFIG_IN_PR" = 1 ]; then
+  if [ -n "$BASE_CONFIG" ]; then
+    EXCLUDE=$(printf '%s' "$BASE_CONFIG" | jq -r '.ui_paths_exclude // [] | join("|")' 2>/dev/null)
+  fi
+elif [ -n "$REPO_ROOT" ] && [ -f "${REPO_ROOT}/.claude/project-config.json" ]; then
   EXCLUDE=$(jq -r '.ui_paths_exclude // [] | join("|")' "${REPO_ROOT}/.claude/project-config.json" 2>/dev/null)
+fi
+if command -v config_overlay_lines >/dev/null 2>&1; then
+  OVERLAY_BASE='[]'
+  if [ "$CONFIG_IN_PR" = 1 ]; then
+    OVERLAY_BASE=$(printf '%s' "${BASE_CONFIG:-}" | jq -c '.ui_paths_exclude // []' 2>/dev/null)
+  elif [ -f "${REPO_ROOT}/.claude/project-config.json" ]; then
+    OVERLAY_BASE=$(jq -c '.ui_paths_exclude // []' "${REPO_ROOT}/.claude/project-config.json" 2>/dev/null)
+  fi
+  EXCLUDE=$(config_overlay ui_paths_exclude "${OVERLAY_BASE:-[]}" excludes "$REPO_ROOT" | jq -r 'join("|")')
+fi
+if true; then
   if [ -n "$EXCLUDE" ] && [ "$EXCLUDE" != "null" ] && [ -n "$TOUCHED_UI" ]; then
     FILTERED=""
     for FILE in $TOUCHED_UI; do

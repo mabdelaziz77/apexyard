@@ -19,17 +19,34 @@ concurrency:
 
 jobs:
   tier:
+    permissions:
+      contents: read
+      actions: read
+    # Run the nightly schedule only in the canonical repository (#1981). Every
+    # other job needs this one, so a fork's schedule stops here.
+    # hook-test-suite starts with always(), so it carries the same guard.
+    # nightly-failure needs hook-test-suite and runs only when it failed, so a
+    # skipped hook-test-suite skips it too.
+    if: github.event_name != 'schedule' || github.repository == 'me2resh/apexyard'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
       tier: ${{ steps.select.outputs.tier }}
       matrix: ${{ steps.select.outputs.matrix }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
           ref: ${{ github.event_name == 'schedule' && 'dev' || github.sha }}
+      - name: Test the PR tier decision
+        run: bash .claude/hooks/tests/test_pr_test_tier.sh
       - id: select
         env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_BRANCH: ${{ github.base_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
           EVENT: ${{ github.event_name }}
           HEAD_BRANCH: ${{ github.head_ref }}
           PR_TITLE: ${{ github.event.pull_request.title }}
@@ -44,25 +61,29 @@ jobs:
             else
               git diff --name-only --no-renames "$BASE_SHA...$HEAD_SHA" > "$RUNNER_TEMP/changed"
               if bash bin/select-affected-tests.sh --docs-only "$RUNNER_TEMP/changed"; then tier=docs; fi
-              # Owner decision 2026-10-12: a PR that needs the full suite runs it
-              # on Linux only. The macOS bash-3.2 suite runs on merge and nightly.
-              if [ "$tier" = light ] && bash bin/select-affected-tests.sh "$RUNNER_TEMP/changed" | grep -Fxq ALL; then full_suite=1; fi
+              tier=$(bash bin/select-pr-test-tier.sh "$tier")
             fi
           fi
           echo "tier=$tier" >> "$GITHUB_OUTPUT"
           if [ "$tier" = heavy ] || [ "$tier" = release ]; then
-            matrix='{"include":[{"os":"ubuntu-latest","label":"linux jq-1.7"},{"os":"ubuntu-latest","label":"linux jq-1.8"},{"os":"macos-latest","label":"macos bash-3.2 (1/4)","shard":"1/4"},{"os":"macos-latest","label":"macos bash-3.2 (2/4)","shard":"2/4"},{"os":"macos-latest","label":"macos bash-3.2 (3/4)","shard":"3/4"},{"os":"macos-latest","label":"macos bash-3.2 (4/4)","shard":"4/4"}]}'
-          elif [ -n "${full_suite:-}" ]; then
-            matrix='{"include":[{"os":"ubuntu-latest","label":"linux jq-1.7"}]}'
+            labels='linux jq-1.7|linux jq-1.8'
           else
-            matrix='{"include":[{"os":"ubuntu-latest","label":"linux jq-1.7"},{"os":"macos-latest","label":"macos bash-3.2 affected"}]}'
+            labels='linux jq-1.7'
           fi
+          # Each label runs as 3 weighted shards (#2248, AgDR-0337). One job ran
+          # past the 45-minute limit. bin/run-hook-tests.sh packs the shards by
+          # bin/hook-test-weights.txt (AgDR-0229).
+          matrix=$(printf '%s\n' "$labels" | tr '|' '\n' | jq -R -s -c '
+            [split("\n")[] | select(length > 0) as $label
+              | range(1; 4) as $i
+              | {os: "ubuntu-latest", label: $label, shard: $i, shards: 3}]
+            | {include: .}')
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
 
   hook-tests:
     needs: tier
     if: needs.tier.outputs.tier != 'docs'
-    name: hook tests (${{ matrix.label }})
+    name: hook tests (${{ matrix.label }} ${{ matrix.shard }}/${{ matrix.shards }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
@@ -71,6 +92,7 @@ jobs:
     steps:
       - name: Checkout
         with:
+          persist-credentials: false
           fetch-depth: 0
           ref: ${{ github.event_name == 'schedule' && 'dev' || github.sha }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -105,49 +127,22 @@ jobs:
 
       - name: Run the hook test suite
         env:
-          TIER: ${{ needs.tier.outputs.tier }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          HOOK_TEST_MATRIX_SHARD: ${{ matrix.shard }}
+          HOOK_TEST_SHARD: ${{ matrix.shard }}
+          HOOK_TEST_SHARDS: ${{ matrix.shards }}
         run: |
-          if [ "$RUNNER_OS" = macOS ]; then
-            # Override only bash and jq. Putting /usr/bin first on PATH would
-            # also select Apple's Python 3.9, which has no tomllib, and the
-            # dependency-audit helper needs Python 3.11+ (#1561).
-            stock_bin="$RUNNER_TEMP/stock-macos-bin"
-            mkdir -p "$stock_bin"
-            ln -sf /bin/bash "$stock_bin/bash"
-            ln -sf /usr/bin/jq "$stock_bin/jq"
-            export PATH="$stock_bin:$PATH"
-          fi
+          echo "hook test shard $HOOK_TEST_SHARD of $HOOK_TEST_SHARDS"
           jq --version
           command -v jq
           bash --version | head -1
           /bin/bash --version | head -1
           python3 --version
-          if [ "$RUNNER_OS" = macOS ]; then
-            test "$(readlink "$(command -v jq)")" = /usr/bin/jq
-            test "$(readlink "$(command -v bash)")" = /bin/bash
-            [[ "$(/bin/bash --version | head -1)" == *"version 3.2."* ]]
-            python3 -c 'import tomllib'
-          fi
-          shard_args=()
-          if [ "$RUNNER_OS" = macOS ] && [ "$TIER" = light ]; then
-            git diff --name-only --no-renames "$BASE_SHA...$HEAD_SHA" > "$RUNNER_TEMP/changed"
-            /bin/bash bin/select-affected-tests.sh "$RUNNER_TEMP/changed" > "$RUNNER_TEMP/affected"
-            if ! grep -Fxq ALL "$RUNNER_TEMP/affected"; then
-              shard_args=(--files "$RUNNER_TEMP/affected")
-              if [ ! -s "$RUNNER_TEMP/affected" ]; then
-                /bin/bash bin/run-hook-tests.sh "${shard_args[@]}"
-                exit 0
-              fi
-            fi
-          fi
+          # The reviewed snapshot ref exists only in upstream, not in forks.
+          snapshot_upstream=me2resh/apexyard
           snapshot_repo=$(mktemp -d)
           trap 'rm -rf "$snapshot_repo"' EXIT
           git -C "$snapshot_repo" init -q --bare
           git -C "$snapshot_repo" fetch -q --no-tags \
-            "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" \
+            "$GITHUB_SERVER_URL/$snapshot_upstream.git" \
             refs/pull/1466/head:refs/heads/reviewed-snapshots
           # Pin full 40-character SHAs for the reviewed command-scrub snapshots
           # (PR #1466). Short SHAs can become ambiguous as history grows.
@@ -158,15 +153,14 @@ jobs:
             1fea7308d0a6de4412198b1bc645ada8a47a8f05
           do
             if ! git -C "$snapshot_repo" cat-file -e "${sha}^{commit}" 2>/dev/null; then
-              echo "CI snapshot proof failed: commit ${sha} is not present after fetching refs/pull/1466/head" >&2
+              echo "CI snapshot proof failed: commit ${sha}" \
+                "is not present after fetching refs/pull/1466/head" \
+                "from ${snapshot_upstream}" >&2
               exit 1
             fi
           done
-          if [ "$RUNNER_OS" = macOS ] && [ -n "$HOOK_TEST_MATRIX_SHARD" ]; then
-            shard_args=(--shard "$HOOK_TEST_MATRIX_SHARD")
-          fi
           APEXYARD_SNAPSHOT_REPO="$snapshot_repo" REQUIRE_SNAPSHOTS=1 \
-            /bin/bash bin/run-hook-tests.sh "${shard_args[@]}"
+            /bin/bash bin/run-hook-tests.sh
 
   conformance:
     needs: tier
@@ -186,8 +180,9 @@ jobs:
   hook-test-suite:
     name: hook test suite
     needs: [tier, hook-tests, conformance]
-    if: always()
+    if: always() && (github.event_name != 'schedule' || github.repository == 'me2resh/apexyard')
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Require every matrix leg to pass
         env:
@@ -205,6 +200,7 @@ jobs:
     needs: hook-test-suite
     if: always() && github.event_name == 'schedule' && needs.hook-test-suite.result == 'failure'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       issues: write
     steps:

@@ -32,7 +32,7 @@
 # moves the same neutralisation into every suite, keeps a disposable pin
 # dir, and pairs with a required-helper lint plus a write-capable regression.
 
-unset CLAUDE_CODE_SESSION_ID
+unset CLAUDE_CODE_SESSION_ID APEXYARD_SESSION_ID
 
 export APEXYARD_OPS_DISABLE_PIN=1
 export APEXYARD_DISABLE_RESOLUTION_CACHE=1
@@ -45,6 +45,13 @@ if [ -z "${_APEXYARD_TEST_PIN_DIR:-}" ] || [ ! -d "${_APEXYARD_TEST_PIN_DIR}" ];
 fi
 export APEXYARD_OPS_PIN_DIR="${_APEXYARD_TEST_PIN_DIR}"
 _TEST_SESSION_ISOLATION_SOURCED=1
+
+# #1988 - the CLI saves the last ops repo under XDG_CONFIG_HOME. A test must
+# never write the operator's real config. Keep a value that a suite already
+# pointed somewhere else.
+if [ -z "${XDG_CONFIG_HOME:-}" ] || [ "${XDG_CONFIG_HOME}" = "${HOME:-}/.config" ]; then
+  export XDG_CONFIG_HOME="${_APEXYARD_TEST_PIN_DIR}/xdg-config"
+fi
 
 # #1528 — the leak scans look up remote visibility with `gh api`. A test must
 # never reach the network. Default the test-only lookup command to `false`

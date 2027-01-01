@@ -553,6 +553,11 @@ fi
 # Verify the ticket in the title actually exists in the tracker
 # (backstop for ticket-vocabulary.md — catches fabricated #N in PR titles).
 #
+# The lookup also records whether the ticket body has a `## Scenarios`
+# section (me2resh/apexyard#2177, AgDR-0327). The body check below uses that
+# flag for one advisory line only. It never changes the exit code.
+TICKET_HAS_SCENARIOS=0
+#
 # Tracker-aware: uses `_lib-tracker.sh` for the existence check. Default
 # config (tracker.kind = gh) preserves today's behaviour exactly: dispatches
 # to `gh issue view --repo <owner/repo>`, with the upstream-fallback step
@@ -777,6 +782,12 @@ ticket" feedback in memory.
 MSG
       exit 2
     fi
+    # Advisory input only (#2177). A body without the heading, or a tracker
+    # that returns no body, leaves the flag at 0.
+    if printf '%s' "$ISSUE_JSON" | jq -r '.body // empty' 2>/dev/null |
+       grep -qiE '^[[:space:]]*##[[:space:]]+Scenarios[[:space:]]*$'; then
+      TICKET_HAS_SCENARIOS=1
+    fi
   fi
 fi
 
@@ -907,60 +918,77 @@ if echo "$COMMAND" | grep -qE '\-\-body(-file)?\b|[[:space:]]-F[[:space:]]'; the
   # raw command (so inline --body "..." also matches).
   HAYSTACK=$(printf '%s\n%s\n' "$BODY_CONTENT" "$COMMAND")
 
-  # Load additional required sections from project config (shared reader).
-  # Source via HOOK_DIR so this works regardless of cwd (inside a workspace
-  # clone, REPO_ROOT would point at the project — _lib-read-config.sh itself
-  # resolves the config files relative to the ops fork).
-  # shellcheck disable=SC1090,SC1091
-  REQUIRED_SECTIONS=""
-  if [ -f "$HOOK_DIR/_lib-read-config.sh" ]; then
-    . "$HOOK_DIR/_lib-read-config.sh"
-    REQUIRED_SECTIONS=$(config_get '.pr.required_sections[]' 2>/dev/null)
-  fi
-  # Fallbacks for bare checkouts predating the config schema.
-  if [ -z "$REQUIRED_SECTIONS" ]; then
-    REQUIRED_SECTIONS=$(printf 'Testing\nGlossary')
-  fi
-  # The AgDR-0161 validator is shared with Rex and Tariq. Do not treat
-  # an unreadable body as evidence that any section is missing.
-  # shellcheck source=/dev/null
-  if ! . "$HOOK_DIR/_lib-review-markers.sh"; then
-    echo "validate-pr-create.sh: review validator unavailable" >&2
-    exit 2
-  fi
-  if [ "$BODY_FILE_UNREADABLE" -eq 1 ]; then
-    _unchecked=$(printf '%s\nSummary\nTesting\nGlossary\n' "$REQUIRED_SECTIONS" | sed '/^$/d' | sed 's/^/## /' | paste -sd, - | sed 's/,/, /g')
-    ERRORS="${ERRORS}PR body file could not be read: ${BODY_FILE}\n"
-    ERRORS="${ERRORS}  The required-section check was NOT run, so these are UNVERIFIED, not missing: ${_unchecked}; Closes or Refs line.\n"
-    ERRORS="${ERRORS}  Fix the path (check for a typo, or make it absolute) and retry.\n"
+  if [ -n "$EXTERNAL_TARGET" ]; then
+    echo "NOTE: validate-pr-create.sh: ${CMD_REPO} is listed in .external_contributions — apexyard body rules do not apply to an external contribution. Follow that project's own CONTRIBUTING.md." >&2
   else
-    if [ -n "$BODY_FILE" ]; then
-      review_validate_body pr "$BODY_FILE" "$REQUIRED_SECTIONS" "${ORBIT_BODY_INITIATIVE:-}" 2>/dev/null
-    else
-      # review_validate_body requires a regular file (-f). A process-substitution
-      # fd is not a regular file on Linux, so materialise HAYSTACK via mktemp.
-      _pr_body_temp=$(mktemp) || {
-        echo "validate-pr-create.sh: could not create body check file" >&2
-        exit 2
-      }
-      printf '%s\n' "$HAYSTACK" > "$_pr_body_temp"
-      review_validate_body pr "$_pr_body_temp" "$REQUIRED_SECTIONS" "${ORBIT_BODY_INITIATIVE:-}" 2>/dev/null
-      rm -f "$_pr_body_temp"
+    # Load additional required sections from project config (shared reader).
+    # Source via HOOK_DIR so this works regardless of cwd (inside a workspace
+    # clone, REPO_ROOT would point at the project — _lib-read-config.sh itself
+    # resolves the config files relative to the ops fork).
+    # shellcheck disable=SC1090,SC1091
+    REQUIRED_SECTIONS=""
+    if [ -f "$HOOK_DIR/_lib-read-config.sh" ]; then
+      . "$HOOK_DIR/_lib-read-config.sh"
+      REQUIRED_SECTIONS=$(config_get '.pr.required_sections[]' 2>/dev/null)
     fi
-    if [ "$REVIEW_VALIDATION_RESULT" != complete ]; then
-      if [ -z "$REVIEW_VALIDATION_MISSING" ]; then
-        ERRORS="${ERRORS}PR body failed completeness validation.\n"
+    # Fallbacks for bare checkouts predating the config schema.
+    if [ -z "$REQUIRED_SECTIONS" ]; then
+      REQUIRED_SECTIONS=$(printf 'Testing\nGlossary')
+    fi
+    # The AgDR-0161 validator is shared with Rex and Tariq. Do not treat
+    # an unreadable body as evidence that any section is missing.
+    # shellcheck source=/dev/null
+    if ! . "$HOOK_DIR/_lib-review-markers.sh"; then
+      echo "validate-pr-create.sh: review validator unavailable" >&2
+      exit 2
+    fi
+    if [ "$BODY_FILE_UNREADABLE" -eq 1 ]; then
+      _unchecked=$(printf '%s\nSummary\nTesting\nGlossary\n' "$REQUIRED_SECTIONS" | sed '/^$/d' | sed 's/^/## /' | paste -sd, - | sed 's/,/, /g')
+      ERRORS="${ERRORS}PR body file could not be read: ${BODY_FILE}\n"
+      ERRORS="${ERRORS}  The required-section check was NOT run, so these are UNVERIFIED, not missing: ${_unchecked}; Closes or Refs line.\n"
+      ERRORS="${ERRORS}  Fix the path (check for a typo, or make it absolute) and retry.\n"
+    else
+      # Decision disclosure is advisory only. Keep it out of ERRORS and
+      # REQUIRED_SECTIONS so it cannot change the gate result.
+      if ! printf '%s\n' "$BODY_CONTENT" | grep -qE '^##[[:space:]]+Decisions made for you[[:space:]]*$' &&
+         ! printf '%s\n' "$HAYSTACK" | grep -qF '## Decisions made for you'; then
+        echo "WARN: PR body missing advisory '## Decisions made for you' section. List choices and reasons, or None with a one-line reason." >&2
+      fi
+      # Scenarios are advisory only (#2177, AgDR-0327). Keep them out of
+      # ERRORS and REQUIRED_SECTIONS so they cannot change the gate result.
+      if [ "$TICKET_HAS_SCENARIOS" = 1 ] &&
+         ! printf '%s\n' "$BODY_CONTENT" | grep -qiE '^##[[:space:]]+Scenarios[[:space:]]*$' &&
+         ! printf '%s\n' "$HAYSTACK" | grep -qiF '## Scenarios'; then
+        echo "WARN: PR body missing advisory '## Scenarios' section. The linked ticket has scenarios: copy each one and add its evidence." >&2
+      fi
+      if [ -n "$BODY_FILE" ]; then
+        review_validate_body pr "$BODY_FILE" "$REQUIRED_SECTIONS" "${ORBIT_BODY_INITIATIVE:-}" 2>/dev/null
       else
-        while IFS= read -r section; do
-          [ -z "$section" ] && continue
-          if [ "$section" = 'Closes or Refs line' ]; then
-            ERRORS="${ERRORS}PR body missing required Closes or Refs line.\n"
-          else
-            ERRORS="${ERRORS}PR body missing required '## ${section}' section.\n"
-          fi
-        done <<EOF
+        # review_validate_body requires a regular file (-f). A process-substitution
+        # fd is not a regular file on Linux, so materialise HAYSTACK via mktemp.
+        _pr_body_temp=$(mktemp) || {
+          echo "validate-pr-create.sh: could not create body check file" >&2
+          exit 2
+        }
+        printf '%s\n' "$HAYSTACK" > "$_pr_body_temp"
+        review_validate_body pr "$_pr_body_temp" "$REQUIRED_SECTIONS" "${ORBIT_BODY_INITIATIVE:-}" 2>/dev/null
+        rm -f "$_pr_body_temp"
+      fi
+      if [ "$REVIEW_VALIDATION_RESULT" != complete ]; then
+        if [ -z "$REVIEW_VALIDATION_MISSING" ]; then
+          ERRORS="${ERRORS}PR body failed completeness validation.\n"
+        else
+          while IFS= read -r section; do
+            [ -z "$section" ] && continue
+            if [ "$section" = 'Closes or Refs line' ]; then
+              ERRORS="${ERRORS}PR body missing required Closes or Refs line.\n"
+            else
+              ERRORS="${ERRORS}PR body missing required '## ${section}' section.\n"
+            fi
+          done <<EOF
 ${REVIEW_VALIDATION_MISSING}
 EOF
+        fi
       fi
     fi
   fi

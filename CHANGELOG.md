@@ -1,3 +1,270 @@
+## [v6.2.0] — 2026-12-25
+
+Minor release — 2 features, 6 fixes, 7 improvements.
+
+### Added (feat)
+
+- (#2311) /start-ticket refuses a request issue that is not ready — f10407ed
+- (#2309) offer the ORBIT step in the planning skills — 2ac0d379
+
+### Fixed (fix)
+
+- (#2331) let a local copy update past a no-op migration — 8e6a1499
+- (#2329) trust an ops folder before the CLI runs it — e901bdec
+- (#2326) keep a person's own files in the adapter folders — 1124613a
+- (#2321) make the first run of apexyard init clear — 90c962e9
+- (#2322) make the first /onboard run clean — ae4b5171
+- (#2306) move the Next.js starter off the critical vite advisory — 86de82cb
+
+### Changed (refactor / chore / docs)
+
+- (#2318) state the maintainer in plain words in the README — c078e03c
+- (#2277) bump filelock — 47a9e840
+- (#2278) bump next — f4459e2a
+- (#2304) bump the pi-minor-and-patch group across 1 directory with 2 updates — f04947ea
+- (#2303) bump the opencode-minor-and-patch group — aecf673a
+- (#2302) bump the codeql-action group with 3 updates — f067fadf
+- (#2301) add a timeout to every hook entry — 59da0d3e
+
+### Upgrade notes
+
+- The CLI now runs scripts only from an ApexYard folder that you trust. It trusts the folder that you used last. For another folder, it shows the path and asks you. A script or CI job cannot answer. If you use more than one folder, run `apexyard use --trust <dir>` one time for each of them, also for the one that you used last.
+- Upgrade the CLI first, then update a local copy from your terminal. `/update` in a v6.1.0 local copy refuses this release. See [Upgrading to v6.2.0](docs/upgrading.md#upgrading-to-v620).
+
+### Closes
+
+- Closes #2300
+- Closes #2305
+- Closes #2308
+- Closes #2310
+- Closes #2319
+- Closes #2320
+- Closes #2324
+- Closes #2328
+
+## [v6.1.0] — 2026-12-11
+
+Minor release — 1 feature, 4 improvements.
+
+### Added (feat)
+
+- (#2291) install a local framework copy and one private portfolio repo — 47a37204
+
+### Changed (refactor / chore / docs)
+
+- (#2298) run the release smoke on the single-repo layout — bad8f12b
+- (#2294) remove the four deprecated skill aliases — 7768903b
+- (#2293) add the harness map — 25e57865
+- (#2290) correct the private-fork claim and read the repo first — 49fdbc5b
+
+### Upgrade notes
+
+- v6.1.0 removes `/approach`, `/tickets-batch`, `/spike-close` and `/prototype-close`. Use `/tech-design`, `/task --batch`, `/spike --close` and `/prototype --close`. The v6.0.1-to-v6.1.0 migration prints the file and line of each old name. See [Upgrading to v6.1.0](docs/upgrading.md#upgrading-to-v610).
+
+### Closes
+
+- Closes #2272
+- Closes #2297
+
+## [v6.0.1] — 2026-12-10
+
+Patch release — 3 fixes.
+
+### Fixed (fix)
+
+- (#2285) show the jq error when doctor cannot run jq — 0a6844a7
+- (#2283) show the git error when update --check cannot fetch upstream — be9cadfe
+- (#2282) start release-cli.yml as its own run so npm publish works — a7c712fa
+
+### Closes
+
+- Closes #2280
+- Closes #2281
+- Closes #2284
+
+## [v6.0.0] — 2026-12-09
+
+Major release. Review the [upgrade guide](docs/upgrading.md#upgrading-to-v600) before you update.
+The migration `v5.10.1-to-v6.0.0.sh` reports action items without changing user data (#2233).
+
+### Breaking changes
+
+- **Eight agent names disappear without aliases** (#2067). Action: replace removed names with [receiver names](docs/upgrading.md#agent-roster-23-to-15).
+- **Per-file updates become the default** (#1894, #1895). Action: use `--git-merge --rebase` for [history rebases](docs/upgrading.md#how-to-update-from-v5101).
+- **Three new CI workflows can fail in adopter forks** (#1890, #1910, #2044). Action: [configure or disable each check](docs/upgrading.md#new-ci-checks-in-your-repo).
+- **The opencode adapter changes location** (#2058, #2074). Action: [reinstall the adapter and restart opencode](docs/upgrading.md#harness-adapters).
+
+### Features
+
+- **CLI and installation:** the CLI supports interactive initialization, updates, migration, ticket starts, queue inspection, and checks.
+- **Skills and planning:** HTML diagrams, repository maps, decision backfill, and technical designs extend the planning tools.
+- **Reviews and verification:** verification steps, severity labels, progress notes, and review queues make handoffs explicit.
+- **Harness adapters:** agy and omp support extend the adapter set. opencode supports generated slash commands.
+- **Portfolio and worktrees:** ownership leases, disk reports, and cleanup proposals expose local resource use.
+- **Knowledge and documentation:** handbook schemas, generated indexes, and rule identifiers connect standards to review findings.
+- **Works check and convoy merges:** an opt-in works verdict runs the app on the host or in a container before merge. `/convoy` merges a queue of PRs in order. Finished worktrees are removed after merge.
+- **Release candidates and install:** ops repos move to a named release candidate through one update script. The install ping records the install channel.
+- **Azure DevOps:** a technical design and the Azure DevOps configuration, with Azure Boards as the issue axis.
+- **Opt-in extras:** a bulk-reader agent and skill (off by default), and a gate band with an approval pane plugin.
+- **Approval windows:** `/approve-window` lets the owner approve unattended merges on opted-in repos for a set time, up to 12 hours. Each merge in a window still needs Rex's posted approval at the head, green CI, an up-to-date branch, Hakim's approval for security changes and a QA pass when the repo requires one. PRs that touch protected paths always wait for the owner.
+- **Deprecated aliases:** `/tickets-batch`, `/spike-close`, `/prototype-close`, and `/approach` remain available in v6.0.0.
+  v6.1.0 removes them. Use the [replacement commands](docs/upgrading.md#deprecated-aliases-and-removal-schedule).
+
+- CLI and installation PRs: #1888, #1889, #1891, #1892, #1893, #1895, #1912, #1918, #1986, #2008, #2052, #2053, #2054, #2061, #2063, #2114.
+- Planning, skill, and workflow PRs: #1834, #1890, #1894, #1923, #1925, #1942, #1962, #1974, #1989, #1999, #2000, #2002, #2004, #2010, #2013, #2025, #2056, #2066, #2103, #2106, #2117, #2125, #2126, #2132, #2134, #2135, #2143, #2144, #2150, #2153, #2154, #2182, #2184, #2211, #2219, #2227.
+- Review and verification PRs: #1968, #2001, #2003, #2011, #2015, #2016, #2026, #2037, #2077, #2098, #2100, #2101, #2102, #2111, #2112, #2119, #2133, #2148, #2151, #2159, #2180, #2194.
+- Harness adapter PRs: #1908, #1959, #2065, #2140, #2171, #2198.
+- Portfolio and worktree PRs: #1943, #1969, #1976, #1983, #1984, #2076, #2078, #2079, #2082.
+- Knowledge and documentation PRs: #1878, #1879, #1884, #1905, #1906, #1910, #1920, #1921, #1933, #1936, #2007, #2019, #2036, #2041, #2044, #2049, #2051, #2067, #2131, #2137, #2142, #2145, #2146, #2147, #2202, #2215.
+- Works check, convoy, release candidate, Azure DevOps and extras PRs: #1922, #2228, #2229, #2230, #2231, #2232, #2234, #2242, #2243, #2244, #2245, #2246, #2247, #2252, #2253, #2254, #2255, #2257, #2259.
+- Approval window PR: #2275.
+
+### Fixes
+
+- Command parsing, path resolution, adapter, and workflow fixes: #1897, #1901, #1915, #1924, #1926, #1929, #1930, #1941, #1953, #1954, #1955, #1970, #1972, #1973, #1975, #1978, #1979, #1980, #1985, #2009, #2034, #2040, #2069, #2073, #2074, #2088, #2099, #2107, #2108, #2110, #2116, #2170, #2190, #2196, #2205, #2209, #2214, #2216, #2217, #2222, #2223, #2224, #2226.
+- Dependency, CI, conformance, and release smoke maintenance: #1904, #1917, #1931, #1949, #1950, #1951, #1960, #1964, #1971, #1977, #1982, #2020, #2021, #2022, #2058, #2080, #2081, #2136, #2155, #2172, #2173, #2199, #2207, #2210, #2213, #2221, #2225.
+- Release preparation, CI shards and dependency bumps: #2059, #2235, #2249, #2250, #2260, #2262, #2265.
+- Quality regression auth detection and merge-gate test timing: #2271, #2274.
+
+The release smoke covers installation, upgrade, and one governed change (#2221).
+The release cut also requires a manual macOS smoke run.
+
+### Thanks
+
+Thank you to the outside contributors to this release.
+
+- Code: @sudanese (#1941, #1942, #1943, #1976, #1983, #1984, #2140, #2170, #2171), @samahali (#2065, #2073, #2074, #2110), @bermawy-damlag (#2125, #2126, #2190), @ahmed-bermawy (#1959), @Amal-ZM (#2026), @MohammedEl-sayedAhmed (#1982), and @NagyWesley (#1834).
+- Issues: @abdoo303, @andrewa28, @baratsamara, @bermawy-damlag, @EmanMamdouhWaed, @HOSS11H, @MahmoudELSharawy, @MohammedEl-sayedAhmed, @rafik-wahid-cubeish, @samahali, @sts1078, @sudanese, @yahyakerba, @Youssef-AhmedX, and @zeyadsleem.
+
+## [v5.10.1] — 2026-10-24
+
+Patch release — 4 improvements.
+
+### Changed (refactor / chore / docs)
+
+- (#1873) harden the terraform-ci golden-path template — ce979c5c
+- (#1872) state the hook threat model in SECURITY.md — 953d4501
+- (#1868) add an after-the-release checklist to /release — f9fd80df
+- (#1869) credit five missing issue authors — 0024f0f6
+
+### Thanks
+
+- @SecFathy (Mohammed Fathy) reported the problems that #1872 and #1873 fix.
+
+## [v5.10.0] — 2026-10-22
+
+Minor release — 4 features, 34 fixes, 27 improvements.
+
+### Added (feat)
+
+- (#1797) gate review depth with a trusted tier script and add the Rex delta corpus — 7ba8c564
+- (#1794) warn when the ticket marker belongs to another session or branch — b4080e3b
+- (#1770) key the bootstrap, issue-skill and role-fired markers on the session id — 64e6e103
+- (#1767) add the /preflight skill and apexyard doctor — 1ac23c1f
+
+### Fixed (fix)
+
+- (#1861) detect the curl combined short-option output form as a file write — 8d17671b
+- (#1862) narrow the pin-tree token and close three tamper-gate gaps — 6c5dfff4
+- (#1850) route a continued verb and a variable verb after a redirection — 8b491660
+- (#1847) let review agents write their review body through a scoped Write tool — ab6034db
+- (#1851) accept a heredoc substitution commit message as a data sink — 8df77d5b
+- (#1852) read the commit message past a redirection — 615ac764
+- (#1849) treat a quoted heredoc that writes a file as data in commit-format — 569578bd
+- (#1844) strip a quoted heredoc body before push and commit routing — 2cbc0eaa
+- (#1841) read the push destination past a redirection — fa4d7464
+- (#1838) route git's dashed push and commit programs to the gates — 0f08be87
+- (#1835) route a git verb after a redirection to the push and commit gates — defd0597
+- (#1827) close the merge-gate scan classes found by the shape search — 0344451f
+- (#1804) block git aliases that run push or commit — 5eb65c0f
+- (#1807) block split merge phrases and the >& and >! redirect targets — 7f82bd5e
+- (#1811) let a valid worktree start its ticket and hash the warn claim — 61de7f75
+- (#1802) accept an ancestor merge-base when the plan records are unchanged — a9ecd9af
+- (#1795) share PR metadata across the merge gates in one dispatch — d970c194
+- (#1788) tell a forge auth or network error apart from a missing branch — a791285d
+- (#1793) stop an inherited Claude Code session id overriding the adapter id — 9f3ff671
+- (#1765) fix three merge-gate matcher bugs (#1757, #1758, #1760) — 4ef5feea
+- (#1778) handle a missing forge branch and cover printed commands — 1ba0c1fd
+- (#1769) restore the framework model when a routing override is removed — d63bb611
+- (#1771) let the operator make the portfolio first push — dd2065bf
+- (#1764) lay out laned BPMN on a grid and make lint fail on errors — afdcb067
+- (#1756) check or block five git option forms in the gates — 23d8387f
+- (#1755) skip apexyard body rules for external contributions — 27df313f
+- (#1754) make the shipped ORBIT example pass records-lint — 11114117
+- (#1753) resolve Git Bash mount paths with cygpath — 8cdb26fc
+- (#1750) resolve the push branch in the cd target repo — 2529becc
+- (#1752) report unsupported manifests as not scanned — 4a7283ee
+- (#1751) read commit checks when gh pr checks returns no result — 5713599c
+- (#1747) make push and commit gates read git global options — 7381e0f9
+- (#1746) make fork CI pass on upstream sync PRs — 46638333
+- (#1740) accept Windows path forms in POSIX gates — 9ba947d2
+
+### Changed (refactor / chore / docs)
+
+- (#1860) stop duplicate PR check runs cancelling each other — c206a7a8
+- (#1848) record that shell-text gates are guardrails — 98417717
+- (#1839) harden settings, hooks and pin against in-session tampering — 1200b6df
+- (#1843) pre-filter segments before write-target extraction — 7c6964a3
+- (#1826) test the Rex recount check with read-only source access — 088f48c4
+- (#1809) batch the carry-over walk and limit each gh call — cd52f975
+- (#1823) add shape-probe and recount checks to the Rex prompt — 7fbc265c
+- (#1820) make the local mawk command use mawk as awk — 4300e902
+- (#1821) fix the advisory review items from PR 1797 and PR 1799 — 98d9a39d
+- (#1817) remove macOS runners and cap CI run volume — b3236f8f
+- (#1799) add a runbook for more than one session on one project — 41cc7c28
+- (#1791) make a fresh spawn the default and draft the harness requests — 663161f7
+- (#1800) clear three small review findings — 9e4f75af
+- (#1787) run the harness adapter unit tests on pull requests — 1a634f19
+- (#1784) bump @opencode-ai/plugin — 144d552b
+- (#1786) bump the codeql-action group with 3 updates — 226c8f71
+- (#1785) bump @earendil-works/pi-coding-agent — af65762c
+- (#1779) record the per-agent effort spike as discarded — cd71acd4
+- (#1766) cycle 2026-10-19 reconciliation and o7 slice — e48bbc49
+- (#1768) revision 5, a working DevOps base for every project — f501ad2b
+- (#1734) bump the pi-minor-and-patch group — cee2d239
+- (#1733) bump the opencode-minor-and-patch group — f5c447f9
+- (#1732) bump ossf/scorecard-action from 2.4.4 to 2.5.0 — 91e99189
+- (#1702) bump actions/upload-artifact from 7.0.1 to 7.0.2 — 1c57364b
+- (#1701) bump actions/setup-node from 7.0.0 to 7.1.0 — 21e24a41
+- (#1700) bump the codeql-action group across 1 directory with 3 updates — 0713cc18
+- (#1728) renumber the Windows path AgDR to AgDR-0246 — 3630f7cf
+
+### Closes
+
+- Closes #1533
+- Closes #1534
+- Closes #1723
+- Closes #1730
+- Closes #1736
+- Closes #1739
+- Closes #1741
+- Closes #1742
+- Closes #1743
+- Closes #1744
+- Closes #1748
+- Closes #1759
+- Closes #1763
+- Closes #1772
+- Closes #1776
+- Closes #1780
+- Closes #1781
+- Closes #1782
+- Closes #1783
+- Closes #1792
+- Closes #1796
+- Closes #1798
+- Closes #1801
+- Closes #1803
+- Closes #1806
+- Closes #1808
+- Closes #1813
+- Closes #1814
+- Closes #1819
+- Closes #1824
+- Closes #1825
+- Closes #1831
+- Closes #1832
+
 ## [v5.9.0] — 2026-10-15
 
 Minor release — 25 features, 6 fixes, 41 improvements.
@@ -1838,7 +2105,7 @@ Patch release — game polish.
 
 ### Fixed
 
-- (#619) game (`site/game.html`): outro footer no longer points players at LangGraph / unrelated tools — repointed to ApexYard's "Loop Engineering" read + yard.apexscript.com; fixed stale intro copy/chips missed when the 11th level landed ("Ten quick rounds" → "Eleven … loop engineering last", added the "Loops" chip); added a dedicated game OG share card (`site/og/game.png`, 1200×630) and pointed `og:image`/`twitter:image` at it instead of the generic site OG (cb701c7)
+- (#619) game (`site/game.html`): outro footer no longer points players at LangGraph / unrelated tools — repointed to ApexYard's "Loop Engineering" read + the ApexYard site; fixed stale intro copy/chips missed when the 11th level landed ("Ten quick rounds" → "Eleven … loop engineering last", added the "Loops" chip); added a dedicated game OG share card (`site/og/game.png`, 1200×630) and pointed `og:image`/`twitter:image` at it instead of the generic site OG (cb701c7)
 
 ### Closes
 
@@ -2415,7 +2682,7 @@ The project has been renamed from **ApexStack** to **ApexYard**. Same framework,
 
 ### Why
 
-Pre-launch trademark research surfaced conflicts with the original name in the software class. Rather than fight them, we picked a new name that clears UK IPO, USPTO, and EUIPO in the relevant classes. **ApexYard** also pairs cleanly with the existing `ApexScript` consultancy brand — ApexScript is the playbook, ApexYard is the yard where projects get built and governed.
+Pre-launch trademark research surfaced conflicts with the original name in the software class. Rather than fight them, we picked a new name that clears UK IPO, USPTO, and EUIPO in the relevant classes. **ApexYard** is the yard where projects get built and governed.
 
 ### Migration notes
 

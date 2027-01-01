@@ -240,7 +240,7 @@ _ratc_in_temp_dir() {
 # links. Still inspect every component beneath that root, including the final
 # entry. Outside a temp root, inspect the whole path.
 _ratc_path_has_symlink_component() {
-  local path="$1" probe="$1" root="/" candidate physical
+  local path="$1" probe="$1" root="/" candidate physical parent
   for candidate in /tmp /var/tmp "${TMPDIR:-}"; do
     [ -n "$candidate" ] && [ -d "$candidate" ] || continue
     candidate="${candidate%/}"
@@ -267,7 +267,7 @@ _ratc_path_has_symlink_component() {
       */) probe="${probe%/}"; continue ;;
     esac
     [ -L "$probe" ] && return 0
-    probe="$(dirname "$probe")"
+    parent=$(dirname "$probe"); [ "$parent" = "$probe" ] && break; probe="$parent"
   done
   return 1
 }
@@ -398,7 +398,7 @@ _ratc_literal_export_dir() {
 _ratc_sanctioned_reviewer() {
   local ops="$1" hook_dir="$2" marker="" hook_root="" cwd_root="" session_root=""
   local ops_phys="" hook_phys="" p="" found=1
-  [ -n "${CLAUDE_CODE_SESSION_ID:-}" ] || return 1
+  [ -n "${CLAUDE_CODE_SESSION_ID:-${APEXYARD_SESSION_ID:-}}" ] || return 1
   [ -n "$ops" ] || return 1
   [ -f "$hook_dir/_lib-review-markers.sh" ] || return 1
   [ -f "$hook_dir/_lib-ops-root.sh" ] || return 1
@@ -456,11 +456,11 @@ _ratc_reviewer_scratchpad_target() {
   # A path that fails the wide temp rule cannot sit under a valid scratchpad.
   # Reject it before jq. A present scratchpad_dir is then a second, narrower
   # check. An unreadable or invalid field fails closed and does not fall back.
-  active_ticket_in_session_scratchpad "$target" "" "$ops" "$ws" "${CLAUDE_CODE_SESSION_ID:-}" || return 1
+  active_ticket_in_session_scratchpad "$target" "" "$ops" "$ws" "${CLAUDE_CODE_SESSION_ID:-${APEXYARD_SESSION_ID:-}}" || return 1
   _ratc_read_scratchpad_dir || return 1
   pad=$REPLY
   if [ -n "$pad" ]; then
-    active_ticket_in_session_scratchpad "$target" "$pad" "$ops" "$ws" "${CLAUDE_CODE_SESSION_ID:-}" || return 1
+    active_ticket_in_session_scratchpad "$target" "$pad" "$ops" "$ws" "${CLAUDE_CODE_SESSION_ID:-${APEXYARD_SESSION_ID:-}}" || return 1
   fi
   _ratc_sanctioned_reviewer "$ops" "$hook_dir"
 }
@@ -509,6 +509,15 @@ _ratc_evaluate_target() {
     return 0
   fi
 
+  # A drive-letter path is absolute. The slash tests below do not see a
+  # leading slash in C:\..., so the old code joined that path onto $PWD.
+  # A source write from a non-git directory then looked ungoverned.
+  # _windows_path_to_posix uses cygpath -u when cygpath is present.
+  # That call applies the Git Bash mount table before the slash tests.
+  if [ -n "$FILE_PATH" ] && command -v _windows_path_to_posix >/dev/null 2>&1; then
+    FILE_PATH=$(_windows_path_to_posix "$FILE_PATH")
+  fi
+
   # Normalise to repo-relative path when possible.
   #
   # BUG #744 FIX: derive REPO_ROOT from the FILE_PATH's directory, NOT the
@@ -533,7 +542,7 @@ _ratc_evaluate_target() {
   # walk-up finds the real ops fork. Path exemptions below MUST NOT use
   # that rewritten root — they match against the file's OWN toplevel via
   # ticket_path_is_meta_exempt (AgDR-0219 / #1531).
-  local REPO_ROOT="" _fp_dir _wt_gd _wt_gcd _main_root
+  local REPO_ROOT="" _fp_dir _wt_gd _wt_gcd _main_root parent
   if [ -n "$FILE_PATH" ]; then
     case "$FILE_PATH" in
       /*)
@@ -542,7 +551,7 @@ _ratc_evaluate_target() {
         # case where the new file's parent dir doesn't exist yet.
         _fp_dir="$(dirname "$FILE_PATH")"
         while [ -n "$_fp_dir" ] && [ "$_fp_dir" != "/" ] && [ ! -d "$_fp_dir" ]; do
-          _fp_dir="$(dirname "$_fp_dir")"
+          parent=$(dirname "$_fp_dir"); [ "$parent" = "$_fp_dir" ] && break; _fp_dir="$parent"
         done
         if [ -d "$_fp_dir" ]; then
           REPO_ROOT=$(git -C "$_fp_dir" rev-parse --show-toplevel 2>/dev/null)
@@ -752,6 +761,7 @@ _ratc_evaluate_target() {
       local _og_in_ws_res=0
       local _og_in_git=0
       local _og_real_ops="" _og_real_ws="" _og_probe _og_git_root=""
+      local _og_drive="" _og_drive_seen=1
 
       # Canonicalize the boundary anchors ONCE — used as the comparison
       # basis for both the raw-target check and the resolved-target check.
@@ -808,7 +818,7 @@ _ratc_evaluate_target() {
       # target always land on the same physical directory.
       _og_probe="$_og_real_target"
       while [ -n "$_og_probe" ] && [ "$_og_probe" != "/" ] && [ ! -d "$_og_probe" ]; do
-        _og_probe="$(dirname "$_og_probe")"
+        parent=$(dirname "$_og_probe"); [ "$parent" = "$_og_probe" ] && break; _og_probe="$parent"
       done
       if [ -n "$_og_probe" ] && [ -d "$_og_probe" ]; then
         _og_git_root=$(git -C "$_og_probe" rev-parse --show-toplevel 2>/dev/null) || _og_git_root=""
@@ -817,7 +827,20 @@ _ratc_evaluate_target() {
         _og_in_git=1
       fi
 
-      if [ "$_og_has_symlink" = 0 ] \
+      # Git Bash mounts C: at /c. If that drive root is not on this machine,
+      # the path was not shown to sit outside a repository. Do not exempt it.
+      # On Windows the drive root exists, so a real outside file still can.
+      case "$_og_abs_target" in
+        /[a-z]/*)
+          _og_drive="${_og_abs_target#/}"
+          _og_drive="${_og_drive%%/*}"
+          _og_drive="/${_og_drive}"
+          [ -d "$_og_drive" ] || _og_drive_seen=0
+          ;;
+      esac
+
+      if [ "$_og_drive_seen" = 1 ] \
+         && [ "$_og_has_symlink" = 0 ] \
          && [ "$_og_in_ops_raw" = 0 ] && [ "$_og_in_ws_raw" = 0 ] \
          && [ "$_og_in_ops_res" = 0 ] && [ "$_og_in_ws_res" = 0 ] \
          && [ "$_og_in_git" = 0 ]; then
@@ -908,14 +931,19 @@ EOF_REVIEW_MARKERS
   # The marker is cleared at SessionStart by clear-bootstrap-marker.sh so
   # a stale marker from an interrupted session can't carry over.
   local BOOTSTRAP_MARKER active_bootstrap
-  BOOTSTRAP_MARKER="$MARKER_HOME/.claude/session/active-bootstrap"
+  # shellcheck source=/dev/null
+  [ ! -r "$_RATC_HOOK_DIR/_lib-session-markers.sh" ] || . "$_RATC_HOOK_DIR/_lib-session-markers.sh"
+  BOOTSTRAP_MARKER=""
+  if command -v active_bootstrap_marker_path >/dev/null 2>&1; then
+    BOOTSTRAP_MARKER=$(active_bootstrap_marker_path "$MARKER_HOME") || BOOTSTRAP_MARKER=""
+  fi
   if [ -f "$BOOTSTRAP_MARKER" ]; then
     active_bootstrap=$(tr -d '[:space:]' < "$BOOTSTRAP_MARKER" 2>/dev/null)
     if [ -n "$active_bootstrap" ]; then
       # Source the config reader and look up bootstrap_skills.
-      if [ -f "$MARKER_HOME/.claude/hooks/_lib-read-config.sh" ]; then
+      if [ -f "$_RATC_HOOK_DIR/_lib-read-config.sh" ]; then
         # shellcheck source=/dev/null
-        . "$MARKER_HOME/.claude/hooks/_lib-read-config.sh"
+        . "$_RATC_HOOK_DIR/_lib-read-config.sh"
         if command -v config_get >/dev/null 2>&1; then
           # `config_get '.ticket.bootstrap_skills[]'` outputs one skill per
           # line. Use grep -wF for whole-word, fixed-string match.
@@ -968,6 +996,11 @@ EOF_REVIEW_MARKERS
     fi
   fi
   if [ -n "$MARKER" ]; then
+    # Advisory only (AgDR-0257 / #1533): warn when the marker belongs to
+    # another session or another branch. Never changes this exit code.
+    if command -v active_ticket_warn_if_mismatch >/dev/null 2>&1; then
+      active_ticket_warn_if_mismatch "$MARKER" "${AT_TREE:-}" "$OPS_ROOT" || true
+    fi
     return 0
   fi
 
@@ -1039,6 +1072,17 @@ MSG
 # ------------------------------------------------------------------------------
 INPUT=$(cat)
 TOOL_NAME=$(echo "$INPUT" | jq -r '.tool_name // empty' 2>/dev/null)
+# Remap Cursor shell aliases only. Known Claude Code tools keep the prior path
+# so fixture sandboxes that omit _lib-fail-closed-json.sh still behave as on
+# 5c9df59 (GH-1909 CI regressions).
+case "$TOOL_NAME" in
+  Bash|Edit|Write|MultiEdit|NotebookEdit|'') ;;
+  *)
+    # shellcheck source=/dev/null
+    . "$(dirname "$0")/_lib-fail-closed-json.sh" || exit 2
+    if hook_is_shell_call "$INPUT"; then TOOL_NAME=Bash; fi
+    ;;
+esac
 FILE_PATH=$(echo "$INPUT" | jq -r '.tool_input.file_path // .tool_input.path // empty' 2>/dev/null)
 
 # If jq cannot decode the envelope, do not silently allow an edit/write tool
